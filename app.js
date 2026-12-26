@@ -64,7 +64,8 @@ const copy = {
     roles: ["Admin / Music Director", "Worship Leader", "Team Member"],
     cueWaymaker: "Sustain a soft pad during prayer; build gently on the final chorus.",
     cueAltar: "Keep the dynamics open for spontaneous prayer.",
-    flexible: "Flexible", masteryLabel: "SETLIST MASTERY · QUICK GUIDE"
+    flexible: "Flexible", masteryLabel: "SETLIST MASTERY · QUICK GUIDE",
+    portalLogin: "Team portal sign in"
   },
   es: {
     nav: { dashboard: "Resumen", services: "Servicios", songs: "Biblioteca", availability: "Disponibilidad", learn: "Aprender" },
@@ -131,7 +132,8 @@ const copy = {
     roles: ["Admin / Director de Música", "Director de Alabanza", "Músico / Vocalista"],
     cueWaymaker: "Mantén un pad suave durante la oración; crece con delicadeza en el coro final.",
     cueAltar: "Deja espacio en la dinámica para la oración espontánea.",
-    flexible: "Flexible", masteryLabel: "DOMINA EL SETLIST · GUÍA RÁPIDA"
+    flexible: "Flexible", masteryLabel: "DOMINA EL SETLIST · GUÍA RÁPIDA",
+    portalLogin: "Acceso al portal del equipo"
   }
 };
 
@@ -329,7 +331,7 @@ function renderShell() {
         </nav>
         <div class="sidebar-bottom">
           <div class="side-tip"><div class="side-tip-title">${t("quickGuide")}</div><p>${t("quickGuideSub")}</p><button data-action="navigate" data-page="learn">${t("startLearning")} →</button></div>
-          <div class="sidebar-foot">${state.lang === "es" ? "Una herramienta para servir juntos." : "A tool for serving together."}</div>
+          <div class="sidebar-foot">${state.lang === "es" ? "Una herramienta para servir juntos." : "A tool for serving together."}<a class="portal-login" href="login.html">${t("portalLogin")} →</a></div>
         </div>
       </aside>
       <div class="main-shell">

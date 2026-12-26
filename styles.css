@@ -43,6 +43,8 @@ a { color: inherit; }
 .side-tip p { color: #9da7b7; font-size: 11px; line-height: 1.55; margin: 0 0 10px; }
 .side-tip button { background: none; border: 0; padding: 0; color: #b7a9ff; font-size: 11px; font-weight: 700; }
 .sidebar-foot { padding: 14px 10px 0; color: #687487; font-size: 10px; }
+.sidebar-foot .portal-login { display: block; margin-top: 9px; color: #d3ccff; font-weight: 700; text-decoration: none; }
+.sidebar-foot .portal-login:hover { color: white; text-decoration: underline; text-underline-offset: 3px; }
 
 .main-shell { min-width: 0; }
 .topbar { height: 72px; background: #ffffffed; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 38px; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(12px); }
