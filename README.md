@@ -9,6 +9,7 @@ A bilingual, responsive worship-planning demo for a Latino Pentecostal music tea
 - Sample services, team roster, availability and blockout dates, rehearsal checklist, editable band cues, and a 20-song bilingual library.
 - Setlist ordering, corito medley grouping, energy arc, key and tempo transition suggestions, chord transposition, and letter / solfege display.
 - Browser print-to-PDF and a WhatsApp share sheet with the service summary.
+- Music directors can add songs to the library with bilingual titles and setlist details; new songs are saved in that browser and can be added to services.
 
 ## Demo and data notes
 

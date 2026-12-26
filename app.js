@@ -15,6 +15,10 @@ const copy = {
     addSuggested: "Add to setlist", paceAlert: "Tempo pacing", paceOk: "Tempo changes feel steady.", paceJump: "Big tempo change",
     medley: "Corito medley", groupMedley: "Group as Medley", ungroupMedley: "Ungroup medley", noTransitions: "Add a second song to see transition suggestions.",
     songs: "Song library", songsSub: "Bilingual songs and worship moments, ready to shape for your church.",
+    addNewSong: "New song", songFormSub: "Add a song to your library. Enter at least one title; it will be saved in this browser.",
+    titleEnglish: "Title (English)", titleSpanish: "Title (Spanish)", artist: "Artist / source",
+    songLanguage: "Language", createSong: "Save song", customSongSaved: "Song saved to your library.",
+    songTitleRequired: "Enter an English or Spanish title.",
     searchSongs: "Search songs, artists, or categories", allCategories: "All categories", title: "Song", category: "Category",
     key: "Key", tempo: "BPM", meter: "Meter", energyLevel: "Energy", action: "Action", viewChart: "Open chart",
     availability: "Availability", availabilitySub: "Keep your team in sync before the first note is played.",
@@ -78,6 +82,10 @@ const copy = {
     addSuggested: "Agregar al setlist", paceAlert: "Ritmo del tempo", paceOk: "Los cambios de tempo se sienten constantes.", paceJump: "Cambio grande de tempo",
     medley: "Medley de coritos", groupMedley: "Agrupar como medley", ungroupMedley: "Separar medley", noTransitions: "Agrega otra canción para ver sugerencias de transición.",
     songs: "Biblioteca de canciones", songsSub: "Canciones bilingües y momentos de adoración, listos para adaptar a tu iglesia.",
+    addNewSong: "Nueva canción", songFormSub: "Agrega una canción a tu biblioteca. Indica al menos un título; se guardará en este navegador.",
+    titleEnglish: "Título (inglés)", titleSpanish: "Título (español)", artist: "Artista / fuente",
+    songLanguage: "Idioma", createSong: "Guardar canción", customSongSaved: "Canción guardada en tu biblioteca.",
+    songTitleRequired: "Escribe un título en inglés o español.",
     searchSongs: "Buscar canciones, artistas o categorías", allCategories: "Todas las categorías", title: "Canción", category: "Categoría",
     key: "Tonalidad", tempo: "BPM", meter: "Compás", energyLevel: "Energía", action: "Acción", viewChart: "Ver acordes",
     availability: "Disponibilidad", availabilitySub: "Mantén al equipo en sintonía antes de tocar la primera nota.",
@@ -175,6 +183,35 @@ const personas = [
 const instrumentOptions = ["keys", "electric", "bass", "drums", "percussion", "vocals"];
 const noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const rootIndices = { C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
+const songCategories = ["jubilee", "praise", "worship", "ministry", "communion"];
+const songMeters = ["2/4", "3/4", "4/4", "6/8", "12/8"];
+const songKeys = noteNames.flatMap(note => [note, `${note}m`]);
+function normalizeCustomSongs(values) {
+  const seenIds = new Set(songs.map(song => song.id));
+  return values.flatMap(song => {
+    if (!song || typeof song !== "object" || typeof song.id !== "string" || !/^custom-[a-zA-Z0-9-]+$/.test(song.id) ||
+        seenIds.has(song.id) || typeof song.en !== "string" || !song.en.trim()) return [];
+    const bpm = Number(song.bpm);
+    const energy = Number(song.energy);
+    if (!songKeys.includes(song.key) || !songCategories.includes(song.category) ||
+        !songMeters.includes(song.meter) || !Number.isInteger(bpm) || bpm < 30 || bpm > 300 ||
+        !Number.isInteger(energy) || energy < 1 || energy > 5) return [];
+    seenIds.add(song.id);
+    return [{
+      id: song.id,
+      en: song.en.trim().slice(0, 100),
+      es: typeof song.es === "string" && song.es.trim() ? song.es.trim().slice(0, 100) : song.en.trim().slice(0, 100),
+      lang: ["en", "es", "bi"].includes(song.lang) ? song.lang : "bi",
+      key: song.key,
+      bpm,
+      meter: song.meter,
+      energy,
+      category: song.category,
+      pattern: [1, 4, 5, 1],
+      artist: typeof song.artist === "string" && song.artist.trim() ? song.artist.trim().slice(0, 80) : "Community"
+    }];
+  });
+}
 
 function nextWeekday(dayOffset) {
   const date = new Date();
@@ -201,6 +238,8 @@ const app = document.getElementById("app");
 const storageKey = "alabanzaflow-demo-v1";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (error) { console.warn("Could not read saved AlabanzaFlow demo data.", error); }
+const customSongs = normalizeCustomSongs(Array.isArray(saved.customSongs) ? saved.customSongs : []);
+songs.push(...customSongs);
 const initialServices = Array.isArray(saved.services) ? saved.services : defaultServices();
 const sharedServiceId = new URLSearchParams(location.search).get("service");
 const state = {
@@ -211,9 +250,11 @@ const state = {
   members: Array.isArray(saved.members) ? saved.members : personas.map(person => ({ ...person })),
   blockouts: Array.isArray(saved.blockouts) ? saved.blockouts : [],
   songNotes: saved.songNotes && typeof saved.songNotes === "object" ? saved.songNotes : {},
+  customSongs,
   selectedServiceId: initialServices.some(service => service.id === sharedServiceId) ? sharedServiceId : (saved.selectedServiceId || "sunday-service"),
   selectedSongId: null,
   modal: null,
+  modalReturn: null,
   songSearch: "",
   songFilter: "all",
   serviceTab: "setlist",
@@ -234,7 +275,7 @@ const isManager = () => currentUser().role === "admin";
 const canEditService = service => currentUser().role === "admin" || (currentUser().role === "leader" && (service.leaderIds || []).includes(currentUser().id));
 const canSeeService = service => currentUser().role !== "member" || (service.memberIds || []).includes(currentUser().id);
 const songById = id => songs.find(song => song.id === id);
-const songName = song => song ? song[state.lang] : "";
+const songName = song => song ? (song[state.lang] || song.en || song.es) : "";
 const serviceName = service => service.nameKey ? t(service.nameKey) : service.name;
 const categoryName = category => t(`categories.${category}`);
 const roleName = role => t(role === "admin" ? "roleAdmin" : role === "leader" ? "roleLeader" : "roleMember");
@@ -246,7 +287,7 @@ const persist = () => {
     localStorage.setItem(storageKey, JSON.stringify({
       lang: state.lang, userId: state.userId, services: state.services,
       members: state.members, blockouts: state.blockouts, selectedServiceId: state.selectedServiceId,
-      songNotes: state.songNotes, hasOpened: true
+      songNotes: state.songNotes, customSongs: state.customSongs, hasOpened: true
     }));
   } catch (error) {
     console.error("Could not save AlabanzaFlow demo data.", error);
@@ -500,7 +541,7 @@ function renderSongs() {
   const filter = state.songFilter;
   const query = state.songSearch.trim().toLocaleLowerCase();
   const list = songs.filter(song => (filter === "all" || song.category === filter) && (!query || `${song.en} ${song.es} ${song.artist}`.toLocaleLowerCase().includes(query)));
-  return `${heading(t("songs"), t("songsSub"))}
+  return `${heading(t("songs"), t("songsSub"), isManager() ? `<button class="btn primary" data-action="create-song">${t("addNewSong")}</button>` : "")}
     <div class="card card-pad"><div class="toolbar"><div class="search-box"><span>⌕</span><input id="song-search" data-action="song-search" type="search" value="${escapeHtml(state.songSearch)}" placeholder="${escapeHtml(t("searchSongs"))}"></div><select class="filter-select" data-action="song-filter" aria-label="${t("category")}"><option value="all">${t("allCategories")}</option>${["jubilee", "praise", "worship", "ministry", "communion"].map(category => `<option value="${category}" ${filter === category ? "selected" : ""}>${escapeHtml(categoryName(category))}</option>`).join("")}</select></div>
       <div class="table-wrap"><table><thead><tr><th>${t("title")}</th><th>${t("category")}</th><th>${t("key")}</th><th>${t("tempo")}</th><th>${t("meter")}</th><th>${t("energyLevel")}</th><th>${t("action")}</th></tr></thead><tbody>${list.map(song => `<tr><td class="song-title-cell">${escapeHtml(songName(song))}<small>${escapeHtml(t(`languages.${song.lang}`))} · ${escapeHtml(song.artist)}</small></td><td><span class="pill violet">${escapeHtml(categoryName(song.category))}</span></td><td>${escapeHtml(song.key)}</td><td>${song.bpm}</td><td>${escapeHtml(song.meter)}</td><td><span class="mini-energy">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= song.energy ? "on" : ""}"></i>`).join("")}</span></td><td><button class="btn small" data-action="open-song" data-id="${escapeHtml(song.id)}">${t("viewChart")}</button></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty-state">${t("noMatches")}</div></td></tr>`}</tbody></table></div>
     </div>`;
@@ -598,8 +639,29 @@ function renderLearn() {
 
 function renderAddSongModal() {
   const query = state.songSearch.trim().toLocaleLowerCase();
-  const list = songs.filter(song => !currentService().songs.includes(song.id) && (!query || `${song.en} ${song.es} ${song.artist}`.toLocaleLowerCase().includes(query))).slice(0, 10);
-  return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" data-stop-close="true"><div class="modal-head"><div><h2 id="modal-title">${t("chooseSong")}</h2><p class="subtitle">${t("songsSub")}</p></div><button class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body"><div class="search-box" style="max-width:none;margin-bottom:13px"><span>⌕</span><input data-action="modal-search" type="search" value="${escapeHtml(state.songSearch)}" placeholder="${escapeHtml(t("searchSongs"))}"></div><div class="setlist">${list.map(song => `<div class="song-row"><span class="song-index">♪</span><div class="song-main"><strong>${escapeHtml(songName(song))}</strong><div class="song-sub">${escapeHtml(categoryName(song.category))} · ${escapeHtml(song.key)} · ${song.bpm} BPM</div></div><button class="btn small primary" data-action="add-modal-song" data-id="${escapeHtml(song.id)}">${t("addSong")}</button></div>`).join("") || `<div class="empty-state">${t("noMatches")}</div>`}</div></div></section></div>`;
+  const service = currentService();
+  const usedSongIds = new Set(service ? service.songs : []);
+  const customSongIds = new Set(state.customSongs.map(song => song.id));
+  const availableSongs = songs.filter(song => !usedSongIds.has(song.id) && (!query || `${song.en} ${song.es} ${song.artist}`.toLocaleLowerCase().includes(query)));
+  const list = [
+    ...availableSongs.filter(song => customSongIds.has(song.id)).reverse(),
+    ...availableSongs.filter(song => !customSongIds.has(song.id))
+  ].slice(0, 10);
+  return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" data-stop-close="true"><div class="modal-head"><div><h2 id="modal-title">${t("chooseSong")}</h2><p class="subtitle">${t("songsSub")}</p></div><div class="service-actions">${isManager() ? `<button class="btn small primary" data-action="create-song">${t("addNewSong")}</button>` : ""}<button class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div></div><div class="modal-body"><div class="search-box" style="max-width:none;margin-bottom:13px"><span>⌕</span><input data-action="modal-search" type="search" value="${escapeHtml(state.songSearch)}" placeholder="${escapeHtml(t("searchSongs"))}"></div><div class="setlist">${list.map(song => `<div class="song-row"><span class="song-index">♪</span><div class="song-main"><strong>${escapeHtml(songName(song))}</strong><div class="song-sub">${escapeHtml(categoryName(song.category))} · ${escapeHtml(song.key)} · ${song.bpm} BPM</div></div><button class="btn small primary" data-action="add-modal-song" data-id="${escapeHtml(song.id)}">${t("addSong")}</button></div>`).join("") || `<div class="empty-state">${t("noMatches")}</div>`}</div></div></section></div>`;
+}
+function renderCreateSongModal() {
+  const keys = songKeys.map(key => `<option value="${key}" ${key === "C" ? "selected" : ""}>${key}</option>`).join("");
+  return `<div class="modal-backdrop" data-action="close-modal"><form class="modal" id="create-song-form" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">${t("addNewSong")}</h2><p class="subtitle">${t("songFormSub")}</p></div><button type="button" class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body">
+    <div class="field"><label for="song-title-en">${t("titleEnglish")}</label><input id="song-title-en" name="en" maxlength="100"></div>
+    <div class="field"><label for="song-title-es">${t("titleSpanish")}</label><input id="song-title-es" name="es" maxlength="100"></div>
+    <div class="field"><label for="song-artist">${t("artist")}</label><input id="song-artist" name="artist" maxlength="80"></div>
+    <div class="field"><label for="song-language">${t("songLanguage")}</label><select id="song-language" name="lang"><option value="bi">${t("languages.bi")}</option><option value="en">${t("languages.en")}</option><option value="es">${t("languages.es")}</option></select></div>
+    <div class="field"><label for="song-category">${t("category")}</label><select id="song-category" name="category">${songCategories.map(category => `<option value="${category}">${escapeHtml(categoryName(category))}</option>`).join("")}</select></div>
+    <div class="field"><label for="song-key">${t("key")}</label><select id="song-key" name="key">${keys}</select></div>
+    <div class="field"><label for="song-bpm">${t("tempo")}</label><input id="song-bpm" name="bpm" type="number" min="30" max="300" step="1" value="100" required></div>
+    <div class="field"><label for="song-meter">${t("meter")}</label><select id="song-meter" name="meter">${songMeters.map(meter => `<option value="${meter}" ${meter === "4/4" ? "selected" : ""}>${meter}</option>`).join("")}</select></div>
+    <div class="field"><label for="song-energy">${t("energyLevel")}</label><select id="song-energy" name="energy">${[1, 2, 3, 4, 5].map(level => `<option value="${level}" ${level === 3 ? "selected" : ""}>${level}</option>`).join("")}</select></div>
+  </div><div class="modal-footer"><button type="button" class="btn" data-action="close-modal">${t("cancel")}</button><button class="btn primary" type="submit">${t("createSong")}</button></div></form></div>`;
 }
 
 function renderCreateServiceModal() {
@@ -614,6 +676,7 @@ function renderAssignModal() {
 function renderModal() {
   if (state.modal === "song") return renderSongModal(songById(state.selectedSongId));
   if (state.modal === "addSong") return renderAddSongModal();
+  if (state.modal === "createSong") return renderCreateSongModal();
   if (state.modal === "createService") return renderCreateServiceModal();
   if (state.modal === "assign") return renderAssignModal();
   return "";
@@ -711,6 +774,44 @@ function createService(form) {
   render();
   showToast(t("serviceCreated"));
 }
+function createCustomSong(form) {
+  if (!isManager()) return;
+  const data = new FormData(form);
+  const englishTitle = String(data.get("en") || "").trim();
+  const spanishTitle = String(data.get("es") || "").trim();
+  if (!englishTitle && !spanishTitle) {
+    showToast(t("songTitleRequired"), true);
+    return;
+  }
+  const en = englishTitle || spanishTitle;
+  const es = spanishTitle || englishTitle;
+  let id;
+  do { id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; } while (songById(id));
+  const song = normalizeCustomSongs([{
+    id,
+    en,
+    es,
+    lang: String(data.get("lang") || "bi"),
+    artist: String(data.get("artist") || "").trim() || "Community",
+    category: String(data.get("category") || ""),
+    key: String(data.get("key") || ""),
+    bpm: Number(data.get("bpm")),
+    meter: String(data.get("meter") || ""),
+    energy: Number(data.get("energy"))
+  }])[0];
+  if (!song) {
+    showToast(state.lang === "es" ? "Revisa los datos de la canción e inténtalo de nuevo." : "Check the song details and try again.", true);
+    return;
+  }
+  state.customSongs.push(song);
+  songs.push(song);
+  state.modal = state.modalReturn;
+  state.modalReturn = null;
+  state.songSearch = "";
+  persist();
+  render();
+  showToast(t("customSongSaved"));
+}
 
 app.addEventListener("click", event => {
   const target = event.target.closest("[data-action]");
@@ -721,10 +822,11 @@ app.addEventListener("click", event => {
   if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
   else if (action === "language") { state.lang = target.dataset.lang; persist(); render(); }
   else if (action === "create-service") { state.modal = "createService"; render(); }
-  else if (action === "close-modal") { state.modal = null; render(); }
+  else if (action === "close-modal") { state.modal = null; state.modalReturn = null; render(); }
   else if (action === "open-service") setSelectedService(id);
   else if (action === "service-tab") { state.serviceTab = target.dataset.tab; render(); }
   else if (action === "add-song") { state.modal = "addSong"; state.songSearch = ""; render(); }
+  else if (action === "create-song" && isManager()) { state.modalReturn = state.modal === "addSong" ? "addSong" : null; state.modal = "createSong"; render(); }
   else if (action === "open-song") { state.selectedSongId = id; state.previewKey = null; state.modal = "song"; render(); }
   else if (action === "add-modal-song") addSongToService(id);
   else if (action === "move-song") moveSong(id, Number(target.dataset.dir));
@@ -827,6 +929,9 @@ app.addEventListener("submit", event => {
     Object.keys(service.responses).forEach(id => { if (!service.memberIds.includes(id)) delete service.responses[id]; });
     state.modal = null;
     persist(); render(); showToast(t("assignmentSaved"));
+  } else if (event.target.id === "create-song-form") {
+    event.preventDefault();
+    createCustomSong(event.target);
   }
 });
 
