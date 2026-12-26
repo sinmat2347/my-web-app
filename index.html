@@ -4,11 +4,136 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#111827">
-    <title>AlabanzaFlow — Worship team planner</title>
-    <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
+    <meta name="description" content="Sign in or request an account for your church musician portal.">
+    <title>Team portal — AlabanzaFlow</title>
+    <link rel="stylesheet" href="login.css">
+    <script src="login.js" defer></script>
   </head>
   <body>
-    <div id="app"></div>
+    <a class="skip-link" href="#auth-panel">Skip to sign in</a>
+    <main class="auth-shell">
+      <section class="welcome-panel" aria-labelledby="welcome-title">
+        <a class="brand" href="index.html" aria-label="AlabanzaFlow home">
+          <span class="brand-mark" aria-hidden="true">♫</span>
+          <span>AlabanzaFlow</span>
+        </a>
+        <div class="welcome-copy">
+          <p class="eyebrow">CHURCH MUSICIAN PORTAL</p>
+          <h1 id="welcome-title">Make room for every part.</h1>
+          <p>One place for your worship team to prepare, serve, and grow together.</p>
+        </div>
+        <div class="welcome-note">
+          <span class="note-mark" aria-hidden="true">♪</span>
+          <p><strong>Prepared together.</strong><br>Serving with one heart.</p>
+        </div>
+      </section>
+
+      <section id="auth-panel" class="form-panel" aria-label="Account access">
+        <div class="form-heading">
+          <p class="eyebrow">WELCOME</p>
+          <h2 id="panel-title">Sign in to your account</h2>
+          <p class="intro">Use your church team account to continue.</p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Account access options">
+          <button id="signin-tab" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="signin-panel" tabindex="0">Sign in</button>
+          <button id="create-tab" class="tab" type="button" role="tab" aria-selected="false" aria-controls="create-panel" tabindex="-1">Create account</button>
+        </div>
+
+        <section id="signin-panel" class="tab-panel" role="tabpanel" aria-labelledby="signin-tab" tabindex="0">
+          <form id="signin-form" novalidate onsubmit="return false">
+            <div class="field">
+              <label for="signin-email">Email address</label>
+              <input id="signin-email" name="email" type="email" autocomplete="username" inputmode="email" required aria-describedby="signin-email-error">
+              <p class="field-error" id="signin-email-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="signin-password">Password</label>
+              <input id="signin-password" name="password" type="password" autocomplete="current-password" required aria-describedby="signin-password-error">
+              <p class="field-error" id="signin-password-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="signin-role">Your team role</label>
+              <select id="signin-role" name="role" required aria-describedby="signin-role-error">
+                <option value="">Choose your role</option>
+                <option value="director">Director</option>
+                <option value="pianist">Pianist</option>
+                <option value="vocalist">Vocalist</option>
+                <option value="drummer">Drummer</option>
+                <option value="bassist">Bassist</option>
+                <option value="guitarist">Guitarist</option>
+                <option value="sound">Sound</option>
+                <option value="worship-leader">Worship leader</option>
+                <option value="librarian">Librarian</option>
+              </select>
+              <p class="field-error" id="signin-role-error" hidden></p>
+            </div>
+            <div class="terms-row">
+              <input id="signin-terms" name="terms" type="checkbox" required aria-describedby="signin-terms-error">
+              <label for="signin-terms">I agree to the church portal terms and community guidelines.</label>
+            </div>
+            <p class="field-error terms-error" id="signin-terms-error" hidden></p>
+            <button class="submit-button" type="submit">Sign in</button>
+            <p class="form-status" id="signin-status" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+
+        <section id="create-panel" class="tab-panel" role="tabpanel" aria-labelledby="create-tab" tabindex="0" hidden>
+          <form id="create-form" novalidate onsubmit="return false">
+            <div class="field">
+              <label for="create-name">Full name</label>
+              <input id="create-name" name="name" type="text" autocomplete="name" required aria-describedby="create-name-error">
+              <p class="field-error" id="create-name-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="create-email">Email address</label>
+              <input id="create-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="create-email-error">
+              <p class="field-error" id="create-email-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="create-password">Create password</label>
+              <input id="create-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="create-password-hint create-password-error">
+              <p class="field-hint" id="create-password-hint">Use at least 8 characters.</p>
+              <p class="field-error" id="create-password-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="create-confirm">Confirm password</label>
+              <input id="create-confirm" name="confirm" type="password" autocomplete="new-password" required aria-describedby="create-confirm-error">
+              <p class="field-error" id="create-confirm-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="create-role">Your team role</label>
+              <select id="create-role" name="role" required aria-describedby="create-role-error">
+                <option value="">Choose your role</option>
+                <option value="director">Director</option>
+                <option value="pianist">Pianist</option>
+                <option value="vocalist">Vocalist</option>
+                <option value="drummer">Drummer</option>
+                <option value="bassist">Bassist</option>
+                <option value="guitarist">Guitarist</option>
+                <option value="sound">Sound</option>
+                <option value="worship-leader">Worship leader</option>
+                <option value="librarian">Librarian</option>
+              </select>
+              <p class="field-error" id="create-role-error" hidden></p>
+            </div>
+            <div class="terms-row">
+              <input id="create-terms" name="terms" type="checkbox" required aria-describedby="create-terms-error">
+              <label for="create-terms">I agree to the church portal terms and community guidelines.</label>
+            </div>
+            <p class="field-error terms-error" id="create-terms-error" hidden></p>
+            <button class="submit-button" type="submit">Create account</button>
+            <p class="form-status" id="create-status" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+
+        <aside class="music-notice" aria-label="Sheet music access notice">
+          <span class="notice-icon" aria-hidden="true">♪</span>
+          <p><strong>Sheet music access</strong><br>Some sheet music may require director approval before it is available.</p>
+        </aside>
+        <p class="privacy-note">Account services are not connected in this demo. Form details stay on this page and are not sent.</p>
+        <a class="back-link" href="portal.html">← Back to AlabanzaFlow</a>
+      </section>
+    </main>
   </body>
 </html>

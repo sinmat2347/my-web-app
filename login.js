@@ -1,3 +1,6 @@
+const sharedServiceId = new URLSearchParams(location.search).get("service");
+if (sharedServiceId) location.replace(`portal.html?service=${encodeURIComponent(sharedServiceId)}`);
+
 const tabs = Array.from(document.querySelectorAll("[role='tab']"));
 const panels = Array.from(document.querySelectorAll("[role='tabpanel']"));
 const panelTitle = document.getElementById("panel-title");

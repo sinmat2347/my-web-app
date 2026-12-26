@@ -331,7 +331,7 @@ function renderShell() {
         </nav>
         <div class="sidebar-bottom">
           <div class="side-tip"><div class="side-tip-title">${t("quickGuide")}</div><p>${t("quickGuideSub")}</p><button data-action="navigate" data-page="learn">${t("startLearning")} →</button></div>
-          <div class="sidebar-foot">${state.lang === "es" ? "Una herramienta para servir juntos." : "A tool for serving together."}<a class="portal-login" href="login.html">${t("portalLogin")} →</a></div>
+          <div class="sidebar-foot">${state.lang === "es" ? "Una herramienta para servir juntos." : "A tool for serving together."}<a class="portal-login" href="index.html">${t("portalLogin")} →</a></div>
         </div>
       </aside>
       <div class="main-shell">
