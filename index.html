@@ -69,8 +69,8 @@
               <p class="field-error" id="signin-role-error" hidden></p>
             </div>
             <div class="terms-row">
-              <input id="signin-terms" name="terms" type="checkbox" required aria-describedby="signin-terms-error">
-              <label for="signin-terms">I agree to the church portal terms and community guidelines.</label>
+              <input id="signin-terms" name="terms" type="checkbox" required aria-label="I agree to the Terms and Conditions and Community Guidelines" aria-describedby="signin-terms-error">
+              <div class="terms-copy"><label for="signin-terms">I agree to the</label> <a class="policy-link" href="#terms-dialog" data-policy-dialog="terms-dialog">Terms and Conditions</a> and <a class="policy-link" href="#community-dialog" data-policy-dialog="community-dialog">Community Guidelines</a>.</div>
             </div>
             <p class="field-error terms-error" id="signin-terms-error" hidden></p>
             <button class="submit-button" type="submit">Sign in</button>
@@ -118,8 +118,8 @@
               <p class="field-error" id="create-role-error" hidden></p>
             </div>
             <div class="terms-row">
-              <input id="create-terms" name="terms" type="checkbox" required aria-describedby="create-terms-error">
-              <label for="create-terms">I agree to the church portal terms and community guidelines.</label>
+              <input id="create-terms" name="terms" type="checkbox" required aria-label="I agree to the Terms and Conditions and Community Guidelines" aria-describedby="create-terms-error">
+              <div class="terms-copy"><label for="create-terms">I agree to the</label> <a class="policy-link" href="#terms-dialog" data-policy-dialog="terms-dialog">Terms and Conditions</a> and <a class="policy-link" href="#community-dialog" data-policy-dialog="community-dialog">Community Guidelines</a>.</div>
             </div>
             <p class="field-error terms-error" id="create-terms-error" hidden></p>
             <button class="submit-button" type="submit">Create account</button>
@@ -135,5 +135,35 @@
         <a class="back-link" href="portal.html">← Back to AlabanzaFlow</a>
       </section>
     </main>
+    <dialog class="policy-dialog" id="terms-dialog" aria-labelledby="terms-title" aria-describedby="terms-intro">
+      <div class="policy-heading">
+        <div><p class="eyebrow">PORTAL POLICIES</p><h2 id="terms-title">Terms and Conditions</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close Terms and Conditions">×</button>
+      </div>
+      <p class="policy-intro" id="terms-intro">Generic sample terms for this demonstration portal. Have your church leadership review and customize them before production use.</p>
+      <ul class="policy-list">
+        <li>Use the portal for authorized church music-team planning and communication.</li>
+        <li>Keep your account details private and notify a team director if you believe access has been compromised.</li>
+        <li>Only upload, share, or use sheet music and other materials that your church is permitted to use.</li>
+        <li>Directors may review sheet-music access and manage team participation.</li>
+        <li>Use the portal respectfully and follow your church's applicable policies.</li>
+      </ul>
+      <button class="submit-button dialog-done" type="button" data-close-dialog>Close</button>
+    </dialog>
+    <dialog class="policy-dialog" id="community-dialog" aria-labelledby="community-title" aria-describedby="community-intro">
+      <div class="policy-heading">
+        <div><p class="eyebrow">PORTAL POLICIES</p><h2 id="community-title">Community Guidelines</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close Community Guidelines">×</button>
+      </div>
+      <p class="policy-intro" id="community-intro">These general guidelines help keep the church musician portal welcoming and useful for everyone.</p>
+      <ul class="policy-list">
+        <li>Treat musicians, leaders, and volunteers with kindness and respect.</li>
+        <li>Keep communication constructive; harassment, discrimination, and personal attacks are not welcome.</li>
+        <li>Respect privacy by sharing personal and team information only with people who need it.</li>
+        <li>Credit creators and share only music or resources approved for your team's use.</li>
+        <li>Communicate availability changes clearly and honor the team's agreed plans.</li>
+      </ul>
+      <button class="submit-button dialog-done" type="button" data-close-dialog>Close</button>
+    </dialog>
   </body>
 </html>

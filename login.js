@@ -45,6 +45,24 @@ tabs.forEach((tab, index) => {
   });
 });
 
+document.querySelectorAll("[data-policy-dialog]").forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    const dialog = document.getElementById(link.dataset.policyDialog);
+    if (dialog && !dialog.open) dialog.showModal();
+  });
+});
+
+document.querySelectorAll("[data-close-dialog]").forEach(button => {
+  button.addEventListener("click", () => button.closest("dialog")?.close());
+});
+
+document.querySelectorAll(".policy-dialog").forEach(dialog => {
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+
 function setFieldError(form, name, message) {
   const field = form.elements.namedItem(name);
   const error = document.getElementById(`${form.id.replace("-form", "")}-${name}-error`);

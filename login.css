@@ -241,7 +241,50 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   accent-color: var(--purple);
 }
 .terms-row input[aria-invalid="true"] { outline: 2px solid var(--error); outline-offset: 2px; }
-.terms-row label { font-weight: 500; line-height: 1.5; }
+.terms-copy { color: #263248; font-size: 12px; line-height: 1.5; }
+.terms-copy label { font-weight: 500; }
+.policy-link {
+  color: #513aa4;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.policy-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(80vh, 680px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid #d5d9e3;
+  border-radius: 14px;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 24px 70px #11182740;
+}
+.policy-dialog::backdrop { background: #111827b8; }
+.policy-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.policy-heading .eyebrow { margin-bottom: 7px; }
+.policy-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.dialog-close {
+  flex: 0 0 auto;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: white;
+  font-size: 22px;
+}
+.policy-intro { margin: 17px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.policy-list { margin: 0; padding-left: 21px; color: #303b4f; font-size: 13px; line-height: 1.6; }
+.policy-list li + li { margin-top: 9px; }
+.dialog-done { margin-top: 20px; }
 .terms-error { margin: 6px 0 0 28px; }
 .submit-button {
   width: 100%;
