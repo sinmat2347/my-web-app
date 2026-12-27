@@ -287,6 +287,7 @@ const state = {
   selectedServiceId: initialServices.some(service => service.id === sharedServiceId) ? sharedServiceId : (saved.selectedServiceId || "sunday-service"),
   selectedSongId: null,
   editingSongId: null,
+  editingServiceId: null,
   modal: null,
   modalReturn: null,
   songSearch: "",
@@ -347,6 +348,7 @@ const serviceMembers = service => [...(service.leaderIds || []), ...(service.mem
 const templateName = template => state.lang === "es" ? template.es : template.en;
 const getTemplate = id => templates.find(template => template.id === id) || templates[0];
 const blockName = block => t(block);
+const sectionLabel = section => ({ opening: state.lang === "es" ? "Apertura" : "Opening", praise: state.lang === "es" ? "Alabanza" : "Praise", worship: state.lang === "es" ? "Adoración" : "Worship", closing: state.lang === "es" ? "Cierre" : "Closing" })[section] || section;
 const pageTitle = () => t(`nav.${state.page === "service" ? "services" : state.page === "stage" ? "services" : state.page}`);
 const serviceSongs = service => (service.songs || []).map(songById).filter(Boolean);
 
@@ -449,7 +451,7 @@ function runSheetRows(service) {
   (service.runBlocks || []).forEach(block => {
     if (block === "songs") {
       serviceSongs(service).forEach(song => {
-        rows.push({ name: songName(song), duration: 4, type: "song", song });
+        rows.push({ name: songName(song), duration: 4, type: "song", song, section: service.songSections && service.songSections[song.id] });
       });
     } else {
       const duration = durationFor(block);
@@ -460,7 +462,7 @@ function runSheetRows(service) {
   return rows.map((row, index) => {
     const timeLabel = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
     elapsed += row.duration;
-    return `<div class="run-row ${row.type === "song" ? "run-song" : ""}"><span class="run-time">${timeLabel}</span><span class="run-name">${escapeHtml(row.name)}</span><span class="run-dur">${row.duration} ${t("duration")}</span></div>`;
+    return `<div class="run-row ${row.type === "song" ? "run-song" : ""}"><span class="run-time">${timeLabel}</span><span class="run-name">${row.type === "song" && row.section ? `<small class="note">${escapeHtml(sectionLabel(row.section))} · </small>` : ""}${escapeHtml(row.name)}</span><span class="run-dur">${row.duration} ${t("duration")}</span></div>`;
   }).join("");
 }
 function renderTeamForService(service) {
@@ -478,7 +480,7 @@ function renderSongRow(song, index, service, editable) {
   const checked = !!(service.rehearsal || {})[song.id];
   return `<div class="song-row ${service.medley && song.category === "jubilee" ? "medley" : ""}">
     <span class="song-index">${String(index + 1).padStart(2, "0")}</span>
-    <div class="song-main"><strong>${escapeHtml(songName(song))}</strong><div class="song-sub"><span>${escapeHtml(song.key)}</span><span>·</span><span>${song.bpm} BPM</span><span>·</span><span class="pill violet">${escapeHtml(categoryName(song.category))}</span>${state.serviceTab === "rehearsal" && checked ? `<span class="pill green">${t("ready")}</span>` : ""}</div></div>
+    <div class="song-main"><strong>${escapeHtml(songName(song))}</strong><div class="song-sub"><span>${escapeHtml(song.key)}</span><span>·</span><span>${song.bpm} BPM</span><span>·</span><span class="pill violet">${escapeHtml(categoryName(song.category))}</span>${state.serviceTab === "setlist" && editable ? `<select class="filter-select" aria-label="${state.lang === "es" ? "Sección" : "Section"}" data-action="song-section" data-id="${escapeHtml(song.id)}"><option value="">${state.lang === "es" ? "Sin sección" : "No section"}</option>${["opening","praise","worship","closing"].map(section => `<option value="${section}" ${(service.songSections || {})[song.id] === section ? "selected" : ""}>${escapeHtml(sectionLabel(section))}</option>`).join("")}</select>` : ""}${state.serviceTab === "rehearsal" && checked ? `<span class="pill green">${t("ready")}</span>` : ""}</div></div>
     <div class="song-tools">${state.serviceTab === "rehearsal" ? `${checked ? `<span class="pill green">${t("ready")}</span>` : `<span class="pill gray">${t("pending")}</span>`}${editable ? `<button class="btn small ${checked ? "" : "primary"}" data-action="rehearsal" data-id="${escapeHtml(song.id)}">${checked ? t("markNotReady") : t("markReady")}</button>` : ""}` : `<span class="mini-energy" aria-label="${escapeHtml(t("energyLevel"))} ${level}">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= level ? "on" : ""}"></i>`).join("")}</span><button class="icon-button" aria-label="${t("viewChart")}" title="${t("viewChart")}" data-action="open-song" data-id="${escapeHtml(song.id)}">▤</button>${editable ? `<button class="icon-button" aria-label="${t("previous")}" data-action="move-song" data-id="${escapeHtml(song.id)}" data-dir="-1">↑</button><button class="icon-button" aria-label="${t("next")}" data-action="move-song" data-id="${escapeHtml(song.id)}" data-dir="1">↓</button><button class="icon-button" aria-label="${t("decline")}" data-action="remove-song" data-id="${escapeHtml(song.id)}">×</button>` : ""}`}</div>
   </div>
   ${state.serviceTab === "rehearsal" ? `<div class="field" style="margin:0 0 0 31px"><label for="cue-${escapeHtml(song.id)}">${t("note")}</label>${editable ? `<input id="cue-${escapeHtml(song.id)}" data-action="cue" data-id="${escapeHtml(song.id)}" value="${escapeHtml(cueText(service, song))}" placeholder="${escapeHtml(t("noteExample"))}">` : `<div class="note">${escapeHtml(cueText(service, song))}</div>`}</div>` : ""}`;
@@ -543,11 +545,11 @@ function renderService() {
   const editable = canEditService(service);
   const list = serviceSongs(service);
   const suggestion = suggestedSong(service);
-  const headingActions = editable ? `<div class="service-actions"><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="share">${t("share")}</button><button class="btn primary" data-action="stage">${t("stage")}</button></div>` : `<div class="service-actions"><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="stage">${t("stage")}</button></div>`;
+  const headingActions = editable ? `<div class="service-actions"><button class="btn" data-action="edit-service">${state.lang === "es" ? "Editar detalles" : "Edit details"}</button><button class="btn" data-action="duplicate-service">${state.lang === "es" ? "Duplicar" : "Duplicate"}</button><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="share">${t("share")}</button><button class="btn primary" data-action="stage">${t("stage")}</button></div>` : `<div class="service-actions"><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="stage">${t("stage")}</button></div>`;
   return `${heading(t("services"), t("servicesSub"), primaryCreateButton())}
     <div class="service-layout">
       <section class="card card-pad"><div class="service-select-list">${state.services.filter(canSeeService).sort((a, b) => a.date.localeCompare(b.date)).map(item => `<button class="service-select-item ${item.id === service.id ? "active" : ""}" data-action="open-service" data-id="${escapeHtml(item.id)}"><div class="date-block"><span class="month">${new Intl.DateTimeFormat(state.lang === "es" ? "es" : "en-US", { month: "short" }).format(new Date(`${item.date}T12:00:00`))}</span><span class="day">${new Date(`${item.date}T12:00:00`).getDate()}</span></div>      <div class="service-info"><h3>${escapeHtml(serviceName(item))}</h3><div class="service-meta">${escapeHtml(templateName(getTemplate(item.template)))} · ${escapeHtml(item.time)}</div></div><span class="pill violet">${item.songs.length} ♪</span></button>`).join("")}</div>
-      <div class="service-detail-top"><div><h2>${escapeHtml(serviceName(service))}</h2><p class="subtitle">${dateFormat(service.date)} · ${escapeHtml(service.time)} · ${escapeHtml(templateName(getTemplate(service.template)))}</p></div>${headingActions}</div>
+      <div class="service-detail-top"><div><h2>${escapeHtml(serviceName(service))}</h2><p class="subtitle">${dateFormat(service.date)} · ${escapeHtml(service.time)} · ${escapeHtml(templateName(getTemplate(service.template)))}</p><p class="subtitle">${[service.theme, service.scripture, service.worshipLeader].filter(Boolean).map(escapeHtml).join(" · ")}</p></div>${headingActions}</div>
         <div class="tabs-row">
           ${["setlist", "runSheet", "team", "rehearsal"].map(tab => `<button class="tab-button ${state.serviceTab === tab ? "active" : ""}" data-action="service-tab" data-tab="${tab}">${t(tab)}</button>`).join("")}
         </div>
@@ -709,8 +711,10 @@ function renderCreateSongModal() {
 }
 
 function renderCreateServiceModal() {
-  const date = nextSunday();
-  return `<div class="modal-backdrop" data-action="close-modal"><form class="modal" id="create-service-form" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">${t("createServiceTitle")}</h2><p class="subtitle">${t("templateHint")}</p></div><button type="button" class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body"><div class="field"><label for="service-name">${t("serviceName")}</label><input id="service-name" name="name" required maxlength="70" value="${escapeHtml(state.lang === "es" ? "Culto Dominical" : "Sunday Worship")}"></div><div class="field"><label for="service-template">${t("template")}</label><select id="service-template" name="template">${templates.map(template => `<option value="${template.id}">${escapeHtml(templateName(template))}</option>`).join("")}</select></div><div class="field"><label for="service-date">${t("date")}</label><input id="service-date" name="date" type="date" required value="${date}"></div><div class="field"><label for="service-time">${t("time")}</label><input id="service-time" name="time" type="time" required value="10:30"></div></div><div class="modal-footer"><button type="button" class="btn" data-action="close-modal">${t("cancel")}</button><button class="btn primary" type="submit">${t("create")}</button></div></form></div>`;
+  const editing = state.modal === "editService" ? currentService() : null;
+  const date = editing ? editing.date : nextSunday();
+  const value = (key, fallback = "") => editing && editing[key] != null ? editing[key] : fallback;
+  return `<div class="modal-backdrop" data-action="close-modal"><form class="modal" id="create-service-form" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">${editing ? (state.lang === "es" ? "Editar detalles del servicio" : "Edit service details") : t("createServiceTitle")}</h2><p class="subtitle">${t("templateHint")}</p></div><button type="button" class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body"><div class="field"><label for="service-name">${t("serviceName")}</label><input id="service-name" name="name" required maxlength="70" value="${escapeHtml(value("name", state.lang === "es" ? "Culto Dominical" : "Sunday Worship"))}"></div><div class="field"><label for="service-template">${t("template")}</label><select id="service-template" name="template">${templates.map(template => `<option value="${template.id}" ${template.id === value("template", "sunday") ? "selected" : ""}>${escapeHtml(templateName(template))}</option>`).join("")}</select></div><div class="field"><label for="service-date">${t("date")}</label><input id="service-date" name="date" type="date" required value="${escapeHtml(date)}"></div><div class="field"><label for="service-time">${t("time")}</label><input id="service-time" name="time" type="time" required value="${escapeHtml(value("time", "10:30"))}"></div><div class="field"><label for="service-theme">${state.lang === "es" ? "Tema del servicio" : "Service theme"}</label><input id="service-theme" name="theme" maxlength="120" value="${escapeHtml(value("theme"))}" placeholder="${state.lang === "es" ? "Ej. Fe que mueve montañas" : "e.g. Faith that moves mountains"}"></div><div class="field"><label for="service-scripture">${state.lang === "es" ? "Pasaje bíblico" : "Scripture reference"}</label><input id="service-scripture" name="scripture" maxlength="100" value="${escapeHtml(value("scripture"))}" placeholder="e.g. Matthew 17:20"></div><div class="field"><label for="service-leader">${state.lang === "es" ? "Líder de alabanza" : "Worship leader"}</label><input id="service-leader" name="worshipLeader" maxlength="100" value="${escapeHtml(value("worshipLeader"))}" placeholder="${state.lang === "es" ? "Nombre del líder" : "Leader's name"}"></div></div><div class="modal-footer"><button type="button" class="btn" data-action="close-modal">${t("cancel")}</button><button class="btn primary" type="submit">${editing ? (state.lang === "es" ? "Guardar cambios" : "Save changes") : t("create")}</button></div></form></div>`;
 }
 function renderAssignModal() {
   const service = currentService();
@@ -721,7 +725,7 @@ function renderModal() {
   if (state.modal === "song") return renderSongModal(songById(state.selectedSongId));
   if (state.modal === "addSong") return renderAddSongModal();
   if (state.modal === "createSong") return renderCreateSongModal();
-  if (state.modal === "createService") return renderCreateServiceModal();
+  if (state.modal === "createService" || state.modal === "editService") return renderCreateServiceModal();
   if (state.modal === "assign") return renderAssignModal();
   return "";
 }
@@ -801,11 +805,21 @@ function createService(form) {
   const date = String(data.get("date") || "");
   const time = String(data.get("time") || "");
   if (!name || !date || !time || !template) return;
+  const details = { name, template: template.id, date, time, theme: String(data.get("theme") || "").trim(), scripture: String(data.get("scripture") || "").trim(), worshipLeader: String(data.get("worshipLeader") || "").trim() };
+  if (state.modal === "editService") {
+    const service = currentService();
+    if (!service || !canEditService(service)) return;
+    Object.assign(service, details);
+    if (!Array.isArray(service.runBlocks)) service.runBlocks = [...template.blocks];
+    state.modal = null;
+    persist(); render(); showToast(state.lang === "es" ? "Detalles actualizados." : "Service details updated.");
+    return;
+  }
   const id = `service-${Date.now()}`;
   const newService = {
-    id, name, template: template.id, date, time,
+    id, ...details,
     leaderIds: currentUser().role === "leader" ? [currentUser().id] : [],
-    memberIds: [], responses: {}, songs: [], medley: false, runBlocks: [...template.blocks], rehearsal: {}, cues: {}
+    memberIds: [], responses: {}, songs: [], songSections: {}, medley: false, runBlocks: [...template.blocks], rehearsal: {}, cues: {}
   };
   state.services.push(newService);
   state.selectedServiceId = id;
@@ -813,10 +827,22 @@ function createService(form) {
   state.page = "service";
   state.serviceTab = "setlist";
   state.stageIndex = 0;
-  persist();
-  persist();
-  render();
-  showToast(t("serviceCreated"));
+  persist(); render(); showToast(t("serviceCreated"));
+}
+function duplicateCurrentService() {
+  const source = currentService();
+  if (!source || !canEditService(source)) return;
+  const copyService = JSON.parse(JSON.stringify(source));
+  copyService.id = `service-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+  copyService.name = `${source.name} (${state.lang === "es" ? "Copia" : "Copy"})`;
+  copyService.nameKey = undefined;
+  copyService.date = nextSunday();
+  copyService.responses = {};
+  copyService.rehearsal = {};
+  state.services.push(copyService);
+  state.selectedServiceId = copyService.id;
+  state.page = "service"; state.serviceTab = "setlist"; state.stageIndex = 0;
+  persist(); render(); showToast(state.lang === "es" ? "Servicio duplicado. Actualiza la fecha y los detalles." : "Service duplicated. Update its date and details.");
 }
 function createCustomSong(form) {
   if (!isManager()) return;
@@ -906,8 +932,10 @@ app.addEventListener("click", event => {
   const id = target.dataset.id;
   if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
   else if (action === "language") { state.lang = target.dataset.lang; persist(); render(); }
-  else if (action === "create-service") { state.modal = "createService"; render(); }
-  else if (action === "close-modal") { state.modal = null; state.modalReturn = null; state.editingSongId = null; render(); }
+  else if (action === "create-service") { state.editingServiceId = null; state.modal = "createService"; render(); }
+  else if (action === "edit-service") { state.modal = "editService"; render(); }
+  else if (action === "duplicate-service") duplicateCurrentService();
+  else if (action === "close-modal") { state.modal = null; state.modalReturn = null; state.editingSongId = null; state.editingServiceId = null; render(); }
   else if (action === "open-service") setSelectedService(id);
   else if (action === "service-tab") { state.serviceTab = target.dataset.tab; render(); }
   else if (action === "add-song") { state.modal = "addSong"; state.songSearch = ""; render(); }
@@ -987,7 +1015,10 @@ app.addEventListener("click", event => {
 
 app.addEventListener("change", event => {
   const target = event.target;
-  if (target.dataset.action === "user") {
+  if (target.dataset.action === "song-section") {
+    const service = currentService();
+    if (service && canEditService(service)) { service.songSections = service.songSections || {}; if (target.value) service.songSections[target.dataset.id] = target.value; else delete service.songSections[target.dataset.id]; persist(); render(); }
+  } else if (target.dataset.action === "user") {
     state.userId = target.value;
     if (!canSeeService(currentService())) state.selectedServiceId = state.services.find(canSeeService)?.id || state.services[0]?.id;
     persist(); render();
