@@ -204,7 +204,10 @@ function normalizeCustomSongs(values) {
       en: song.en.trim().slice(0, 100),
       es: typeof song.es === "string" && song.es.trim() ? song.es.trim().slice(0, 100) : song.en.trim().slice(0, 100),
       lang: ["en", "es", "bi"].includes(song.lang) ? song.lang : "bi",
-      key: song.key,
+      key: songKeys.includes(song.preferredKey) ? song.preferredKey : song.key,
+      originalKey: songKeys.includes(song.originalKey) ? song.originalKey : song.key,
+      preferredKey: songKeys.includes(song.preferredKey) ? song.preferredKey : song.key,
+      notes: typeof song.notes === "string" ? song.notes.slice(0, 1000) : "",
       bpm,
       meter: song.meter,
       energy,
@@ -242,6 +245,32 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (error) { console.warn("Could not read saved AlabanzaFlow demo data.", error); }
 const customSongs = normalizeCustomSongs(Array.isArray(saved.customSongs) ? saved.customSongs : []);
 songs.push(...customSongs);
+const savedSongLibraryOverrides = saved.songLibraryOverrides && typeof saved.songLibraryOverrides === "object" ? saved.songLibraryOverrides : {};
+const deletedSongIds = Array.isArray(saved.deletedSongIds) ? saved.deletedSongIds.filter(id => typeof id === "string") : [];
+songs.forEach(song => {
+  const override = savedSongLibraryOverrides[song.id];
+  if (!override || typeof override !== "object") return;
+  const bpm = Number(override.bpm);
+  const energy = Number(override.energy);
+  const preferredKey = songKeys.includes(override.preferredKey) ? override.preferredKey : song.key;
+  Object.assign(song, {
+    en: typeof override.en === "string" && override.en.trim() ? override.en.trim().slice(0, 100) : song.en,
+    es: typeof override.es === "string" && override.es.trim() ? override.es.trim().slice(0, 100) : song.es,
+    artist: typeof override.artist === "string" ? override.artist.trim().slice(0, 80) : song.artist,
+    lang: ["en", "es", "bi"].includes(override.lang) ? override.lang : song.lang,
+    category: songCategories.includes(override.category) ? override.category : song.category,
+    originalKey: songKeys.includes(override.originalKey) ? override.originalKey : song.key,
+    preferredKey,
+    key: preferredKey,
+    bpm: Number.isInteger(bpm) && bpm >= 30 && bpm <= 300 ? bpm : song.bpm,
+    meter: songMeters.includes(override.meter) ? override.meter : song.meter,
+    energy: Number.isInteger(energy) && energy >= 1 && energy <= 5 ? energy : song.energy,
+    notes: typeof override.notes === "string" ? override.notes.slice(0, 1000) : ""
+  });
+});
+for (let index = songs.length - 1; index >= 0; index--) {
+  if (deletedSongIds.includes(songs[index].id)) songs.splice(index, 1);
+}
 const initialServices = Array.isArray(saved.services) ? saved.services : defaultServices();
 const sharedServiceId = new URLSearchParams(location.search).get("service");
 const state = {
@@ -253,8 +282,11 @@ const state = {
   blockouts: Array.isArray(saved.blockouts) ? saved.blockouts : [],
   songNotes: saved.songNotes && typeof saved.songNotes === "object" ? saved.songNotes : {},
   customSongs,
+  songLibraryOverrides: savedSongLibraryOverrides,
+  deletedSongIds,
   selectedServiceId: initialServices.some(service => service.id === sharedServiceId) ? sharedServiceId : (saved.selectedServiceId || "sunday-service"),
   selectedSongId: null,
+  editingSongId: null,
   modal: null,
   modalReturn: null,
   songSearch: "",
@@ -289,7 +321,8 @@ const persist = () => {
     localStorage.setItem(storageKey, JSON.stringify({
       lang: state.lang, userId: state.userId, services: state.services,
       members: state.members, blockouts: state.blockouts, selectedServiceId: state.selectedServiceId,
-      songNotes: state.songNotes, customSongs: state.customSongs, hasOpened: true
+      songNotes: state.songNotes, customSongs: state.customSongs,
+      songLibraryOverrides: state.songLibraryOverrides, deletedSongIds: state.deletedSongIds, hasOpened: true
     }));
   } catch (error) {
     console.error("Could not save AlabanzaFlow demo data.", error);
@@ -545,7 +578,11 @@ function renderSongs() {
   const list = songs.filter(song => (filter === "all" || song.category === filter) && (!query || `${song.en} ${song.es} ${song.artist}`.toLocaleLowerCase().includes(query)));
   return `${heading(t("songs"), t("songsSub"), isManager() ? `<button class="btn primary" data-action="create-song">${t("addNewSong")}</button>` : "")}
     <div class="card card-pad"><div class="toolbar"><div class="search-box"><span>⌕</span><input id="song-search" data-action="song-search" type="search" value="${escapeHtml(state.songSearch)}" placeholder="${escapeHtml(t("searchSongs"))}"></div><select class="filter-select" data-action="song-filter" aria-label="${t("category")}"><option value="all">${t("allCategories")}</option>${["jubilee", "praise", "worship", "ministry", "communion"].map(category => `<option value="${category}" ${filter === category ? "selected" : ""}>${escapeHtml(categoryName(category))}</option>`).join("")}</select></div>
-      <div class="table-wrap"><table><thead><tr><th>${t("title")}</th><th>${t("category")}</th><th>${t("key")}</th><th>${t("tempo")}</th><th>${t("meter")}</th><th>${t("energyLevel")}</th><th>${t("action")}</th></tr></thead><tbody>${list.map(song => `<tr><td class="song-title-cell">${escapeHtml(songName(song))}<small>${escapeHtml(t(`languages.${song.lang}`))} · ${escapeHtml(song.artist)}</small></td><td><span class="pill violet">${escapeHtml(categoryName(song.category))}</span></td><td>${escapeHtml(song.key)}</td><td>${song.bpm}</td><td>${escapeHtml(song.meter)}</td><td><span class="mini-energy">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= song.energy ? "on" : ""}"></i>`).join("")}</span></td><td><button class="btn small" data-action="open-song" data-id="${escapeHtml(song.id)}">${t("viewChart")}</button></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty-state">${t("noMatches")}</div></td></tr>`}</tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>${t("title")}</th><th>${t("category")}</th><th>Original key</th><th>Preferred key</th><th>${t("tempo")}</th><th>${t("meter")}</th><th>${t("energyLevel")}</th><th>${t("action")}</th></tr></thead><tbody>${list.map(song => {
+        const originalKey = song.originalKey || song.key;
+        const preferredKey = song.preferredKey || song.key;
+        return `<tr><td class="song-title-cell">${escapeHtml(songName(song))}<small>${escapeHtml(t(`languages.${song.lang}`))} · ${escapeHtml(song.artist)}</small></td><td><span class="pill violet">${escapeHtml(categoryName(song.category))}</span></td><td>${escapeHtml(originalKey)}</td><td>${escapeHtml(preferredKey)}</td><td>${song.bpm}</td><td>${escapeHtml(song.meter)}</td><td><span class="mini-energy">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= song.energy ? "on" : ""}"></i>`).join("")}</span></td><td><div class="service-actions"><button class="btn small" data-action="open-song" data-id="${escapeHtml(song.id)}">${t("viewChart")}</button>${isManager() ? `<button class="btn small" data-action="edit-song" data-id="${escapeHtml(song.id)}">Edit</button><button class="btn small ghost danger" data-action="delete-song" data-id="${escapeHtml(song.id)}">Delete</button>` : ""}</div></td></tr>`;
+      }).join("") || `<tr><td colspan="8"><div class="empty-state">${t("noMatches")}</div></td></tr>`}</tbody></table></div>
     </div>`;
 }
 
@@ -579,8 +616,8 @@ function renderSongModal(song) {
   const key = state.previewKey || song.key;
   const chords = chordPattern(song, key, state.notation);
   return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" data-stop-close="true">
-    <div class="modal-head"><div><h2 id="modal-title">${escapeHtml(songName(song))}</h2><p class="subtitle">${escapeHtml(categoryName(song.category))} · ${song.bpm} BPM · ${escapeHtml(song.meter)}</p></div><button class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div>
-    <div class="modal-body"><div class="song-detail-grid"><div><div class="eyebrow">${t("key")}</div><div style="display:flex;align-items:center;gap:7px;margin-bottom:14px"><button class="icon-button" data-action="transpose" data-dir="-1">−</button><span class="chart-key">${escapeHtml(key)}</span><button class="icon-button" data-action="transpose" data-dir="1">＋</button><button class="btn small" data-action="reset-key">${t("key")}: ${escapeHtml(song.key)}</button></div><div class="notation-toggle"><button class="${state.notation === "american" ? "active" : ""}" data-action="notation" data-mode="american">${t("american")}</button><button class="${state.notation === "solfege" ? "active" : ""}" data-action="notation" data-mode="solfege">${t("solfege")}</button></div><div class="chart-preview"><div class="eyebrow">${t("demoChart")}</div><div class="chord-line">${chords.map(chord => `<span class="chord">${escapeHtml(chord)}</span>`).join("")}</div><div class="note">${t("chartDisclaimer")}</div></div></div><div><div class="eyebrow">${t("note")}</div><div class="field"><label for="song-lyrics">${t("addLicensedLyrics")}</label><textarea id="song-lyrics" data-action="song-notes" data-id="${escapeHtml(song.id)}" placeholder="${escapeHtml(t("addLicensedLyrics"))}">${escapeHtml(state.songNotes[song.id] || "")}</textarea></div><div class="note">${t("transpose")}: ${escapeHtml(song.key)} → ${escapeHtml(key)} · ${t(`languages.${song.lang}`)}</div></div></div></div>
+    <div class="modal-head"><div><h2 id="modal-title">${escapeHtml(songName(song))}</h2><p class="subtitle">${escapeHtml(categoryName(song.category))} · ${song.bpm} BPM · ${escapeHtml(song.meter)} · Original: ${escapeHtml(song.originalKey || song.key)} · Church: ${escapeHtml(song.preferredKey || song.key)}</p></div><button class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div>
+    <div class="modal-body"><div class="song-detail-grid"><div><div class="eyebrow">${t("key")}</div><div style="display:flex;align-items:center;gap:7px;margin-bottom:14px"><button class="icon-button" data-action="transpose" data-dir="-1">−</button><span class="chart-key">${escapeHtml(key)}</span><button class="icon-button" data-action="transpose" data-dir="1">＋</button><button class="btn small" data-action="reset-key">${t("key")}: ${escapeHtml(song.key)}</button></div><div class="notation-toggle"><button class="${state.notation === "american" ? "active" : ""}" data-action="notation" data-mode="american">${t("american")}</button><button class="${state.notation === "solfege" ? "active" : ""}" data-action="notation" data-mode="solfege">${t("solfege")}</button></div><div class="chart-preview"><div class="eyebrow">${t("demoChart")}</div><div class="chord-line">${chords.map(chord => `<span class="chord">${escapeHtml(chord)}</span>`).join("")}</div><div class="note">${t("chartDisclaimer")}</div></div></div><div><div class="eyebrow">${t("note")}</div><div class="field"><label for="song-lyrics">${t("addLicensedLyrics")}</label><textarea id="song-lyrics" data-action="song-notes" data-id="${escapeHtml(song.id)}" placeholder="${escapeHtml(t("addLicensedLyrics"))}">${escapeHtml(state.songNotes[song.id] || "")}</textarea></div><div class="note">${t("transpose")}: ${escapeHtml(song.originalKey || song.key)} → ${escapeHtml(song.preferredKey || song.key)} · ${t(`languages.${song.lang}`)}</div>${song.notes ? `<div class="chart-preview"><div class="eyebrow">Musician notes</div><p>${escapeHtml(song.notes)}</p></div>` : ""}</div></div></div>
     <div class="modal-footer"><button class="btn" data-action="close-modal">${t("close")}</button>${editable ? `<button class="btn primary" data-action="add-modal-song" data-id="${escapeHtml(song.id)}">${t("addSong")}</button>` : ""}</div>
   </section></div>`;
 }
@@ -652,18 +689,23 @@ function renderAddSongModal() {
   return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" data-stop-close="true"><div class="modal-head"><div><h2 id="modal-title">${t("chooseSong")}</h2><p class="subtitle">${t("songsSub")}</p></div><div class="service-actions">${isManager() ? `<button class="btn small primary" data-action="create-song">${t("addNewSong")}</button>` : ""}<button class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div></div><div class="modal-body"><div class="search-box" style="max-width:none;margin-bottom:13px"><span>⌕</span><input data-action="modal-search" type="search" value="${escapeHtml(state.songSearch)}" placeholder="${escapeHtml(t("searchSongs"))}"></div><div class="setlist">${list.map(song => `<div class="song-row"><span class="song-index">♪</span><div class="song-main"><strong>${escapeHtml(songName(song))}</strong><div class="song-sub">${escapeHtml(categoryName(song.category))} · ${escapeHtml(song.key)} · ${song.bpm} BPM</div></div><button class="btn small primary" data-action="add-modal-song" data-id="${escapeHtml(song.id)}">${t("addSong")}</button></div>`).join("") || `<div class="empty-state">${t("noMatches")}</div>`}</div></div></section></div>`;
 }
 function renderCreateSongModal() {
-  const keys = songKeys.map(key => `<option value="${key}" ${key === "C" ? "selected" : ""}>${key}</option>`).join("");
-  return `<div class="modal-backdrop" data-action="close-modal"><form class="modal" id="create-song-form" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">${t("addNewSong")}</h2><p class="subtitle">${t("songFormSub")}</p></div><button type="button" class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body">
-    <div class="field"><label for="song-title-en">${t("titleEnglish")}</label><input id="song-title-en" name="en" maxlength="100"></div>
-    <div class="field"><label for="song-title-es">${t("titleSpanish")}</label><input id="song-title-es" name="es" maxlength="100"></div>
-    <div class="field"><label for="song-artist">${t("artist")}</label><input id="song-artist" name="artist" maxlength="80"></div>
-    <div class="field"><label for="song-language">${t("songLanguage")}</label><select id="song-language" name="lang"><option value="bi">${t("languages.bi")}</option><option value="en">${t("languages.en")}</option><option value="es">${t("languages.es")}</option></select></div>
-    <div class="field"><label for="song-category">${t("category")}</label><select id="song-category" name="category">${songCategories.map(category => `<option value="${category}">${escapeHtml(categoryName(category))}</option>`).join("")}</select></div>
-    <div class="field"><label for="song-key">${t("key")}</label><select id="song-key" name="key">${keys}</select></div>
-    <div class="field"><label for="song-bpm">${t("tempo")}</label><input id="song-bpm" name="bpm" type="number" min="30" max="300" step="1" value="100" required></div>
-    <div class="field"><label for="song-meter">${t("meter")}</label><select id="song-meter" name="meter">${songMeters.map(meter => `<option value="${meter}" ${meter === "4/4" ? "selected" : ""}>${meter}</option>`).join("")}</select></div>
-    <div class="field"><label for="song-energy">${t("energyLevel")}</label><select id="song-energy" name="energy">${[1, 2, 3, 4, 5].map(level => `<option value="${level}" ${level === 3 ? "selected" : ""}>${level}</option>`).join("")}</select></div>
-  </div><div class="modal-footer"><button type="button" class="btn" data-action="close-modal">${t("cancel")}</button><button class="btn primary" type="submit">${t("createSong")}</button></div></form></div>`;
+  const song = state.editingSongId ? songById(state.editingSongId) : null;
+  const keys = (selected) => songKeys.map(key => `<option value="${key}" ${key === selected ? "selected" : ""}>${key}</option>`).join("");
+  const value = (field, fallback = "") => escapeHtml(song && song[field] != null ? song[field] : fallback);
+  const title = song ? "Edit song" : t("addNewSong");
+  return `<div class="modal-backdrop" data-action="close-modal"><form class="modal" id="create-song-form" data-editing="${song ? "true" : "false"}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">${title}</h2><p class="subtitle">${t("songFormSub")}</p></div><button type="button" class="icon-button" data-action="close-modal" aria-label="${t("close")}">×</button></div><div class="modal-body">
+    <div class="field"><label for="song-title-en">${t("titleEnglish")}</label><input id="song-title-en" name="en" maxlength="100" value="${value("en")}"></div>
+    <div class="field"><label for="song-title-es">${t("titleSpanish")}</label><input id="song-title-es" name="es" maxlength="100" value="${value("es")}"></div>
+    <div class="field"><label for="song-artist">${t("artist")}</label><input id="song-artist" name="artist" maxlength="80" value="${value("artist")}"></div>
+    <div class="field"><label for="song-language">${t("songLanguage")}</label><select id="song-language" name="lang"><option value="bi" ${value("lang","bi")==="bi"?"selected":""}>${t("languages.bi")}</option><option value="en" ${value("lang","bi")==="en"?"selected":""}>${t("languages.en")}</option><option value="es" ${value("lang","bi")==="es"?"selected":""}>${t("languages.es")}</option></select></div>
+    <div class="field"><label for="song-category">${t("category")}</label><select id="song-category" name="category">${songCategories.map(category => `<option value="${category}" ${category === value("category","worship") ? "selected" : ""}>${escapeHtml(categoryName(category))}</option>`).join("")}</select></div>
+    <div class="field"><label for="song-original-key">Original key</label><select id="song-original-key" name="originalKey">${keys(song ? (song.originalKey || song.key) : "C")}</select></div>
+    <div class="field"><label for="song-preferred-key">Preferred church key</label><select id="song-preferred-key" name="preferredKey">${keys(song ? (song.preferredKey || song.key) : "C")}</select></div>
+    <div class="field"><label for="song-bpm">${t("tempo")}</label><input id="song-bpm" name="bpm" type="number" min="30" max="300" step="1" value="${value("bpm",100)}" required></div>
+    <div class="field"><label for="song-meter">${t("meter")}</label><select id="song-meter" name="meter">${songMeters.map(meter => `<option value="${meter}" ${meter === value("meter","4/4") ? "selected" : ""}>${meter}</option>`).join("")}</select></div>
+    <div class="field"><label for="song-energy">${t("energyLevel")}</label><select id="song-energy" name="energy">${[1,2,3,4,5].map(level => `<option value="${level}" ${String(level) === String(value("energy",3)) ? "selected" : ""}>${level}</option>`).join("")}</select></div>
+    <div class="field"><label for="song-notes">Musician notes</label><textarea id="song-notes" name="notes" maxlength="1000" rows="3" placeholder="Arrangement cues, intro, transitions, dynamics...">${value("notes")}</textarea></div>
+  </div><div class="modal-footer"><button type="button" class="btn" data-action="close-modal">${t("cancel")}</button><button class="btn primary" type="submit">${song ? "Save changes" : t("createSong")}</button></div></form></div>`;
 }
 
 function renderCreateServiceModal() {
@@ -785,22 +827,63 @@ function createCustomSong(form) {
     showToast(t("songTitleRequired"), true);
     return;
   }
-  const en = englishTitle || spanishTitle;
-  const es = spanishTitle || englishTitle;
-  let id;
-  do { id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; } while (songById(id));
-  const song = normalizeCustomSongs([{
-    id,
-    en,
-    es,
+  const originalKey = String(data.get("originalKey") || "C");
+  const preferredKey = String(data.get("preferredKey") || originalKey);
+  const record = {
+    id: state.editingSongId || "",
+    en: englishTitle || spanishTitle,
+    es: spanishTitle || englishTitle,
     lang: String(data.get("lang") || "bi"),
     artist: String(data.get("artist") || "").trim() || "Community",
     category: String(data.get("category") || ""),
-    key: String(data.get("key") || ""),
+    key: preferredKey,
+    originalKey,
+    preferredKey,
+    notes: String(data.get("notes") || "").trim().slice(0, 1000),
     bpm: Number(data.get("bpm")),
     meter: String(data.get("meter") || ""),
     energy: Number(data.get("energy"))
-  }])[0];
+  };
+  if (!songKeys.includes(originalKey) || !songKeys.includes(preferredKey)) {
+    showToast("Choose valid original and preferred keys.", true);
+    return;
+  }
+  if (state.editingSongId) {
+    const originalId = state.editingSongId;
+    const customIndex = state.customSongs.findIndex(item => item.id === originalId);
+    const songIndex = songs.findIndex(item => item.id === originalId);
+    if (songIndex < 0) return;
+    const previousSong = songs[songIndex];
+    const isCustomSong = customIndex >= 0;
+    if (isCustomSong) songs.splice(songIndex, 1);
+    const temporaryId = isCustomSong ? originalId : `custom-edit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const normalized = normalizeCustomSongs([{ ...record, id: temporaryId }])[0];
+    if (!normalized) {
+      if (isCustomSong) songs.splice(songIndex, 0, previousSong);
+      showToast(state.lang === "es" ? "Revisa los datos de la canción e inténtalo de nuevo." : "Check the song details and try again.", true);
+      return;
+    }
+    const updated = { ...normalized, id: originalId, pattern: previousSong.pattern || [1, 4, 5, 1] };
+    if (isCustomSong) {
+      state.customSongs[customIndex] = updated;
+    } else {
+      state.songLibraryOverrides[originalId] = {
+        en: updated.en, es: updated.es, artist: updated.artist, lang: updated.lang,
+        category: updated.category, originalKey: updated.originalKey, preferredKey: updated.preferredKey,
+        bpm: updated.bpm, meter: updated.meter, energy: updated.energy, notes: updated.notes
+      };
+    }
+    songs.splice(songIndex, 0, updated);
+    state.editingSongId = null;
+    state.modal = null;
+    persist();
+    render();
+    showToast("Song updated.");
+    return;
+  }
+  let id;
+  do { id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; } while (songById(id));
+  const song = normalizeCustomSongs([{ ...record, id }])[0];
   if (!song) {
     showToast(state.lang === "es" ? "Revisa los datos de la canción e inténtalo de nuevo." : "Check the song details and try again.", true);
     return;
@@ -824,11 +907,26 @@ app.addEventListener("click", event => {
   if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
   else if (action === "language") { state.lang = target.dataset.lang; persist(); render(); }
   else if (action === "create-service") { state.modal = "createService"; render(); }
-  else if (action === "close-modal") { state.modal = null; state.modalReturn = null; render(); }
+  else if (action === "close-modal") { state.modal = null; state.modalReturn = null; state.editingSongId = null; render(); }
   else if (action === "open-service") setSelectedService(id);
   else if (action === "service-tab") { state.serviceTab = target.dataset.tab; render(); }
   else if (action === "add-song") { state.modal = "addSong"; state.songSearch = ""; render(); }
-  else if (action === "create-song" && isManager()) { state.modalReturn = state.modal === "addSong" ? "addSong" : null; state.modal = "createSong"; render(); }
+  else if (action === "create-song" && isManager()) { state.editingSongId = null; state.modalReturn = state.modal === "addSong" ? "addSong" : null; state.modal = "createSong"; render(); }
+  else if (action === "edit-song" && isManager()) { state.editingSongId = id; state.modalReturn = null; state.modal = "createSong"; render(); }
+  else if (action === "delete-song" && isManager()) {
+    const usedByService = state.services.some(service => (service.songs || []).includes(id));
+    if (usedByService) {
+      showToast("This song is used in a saved service. Remove it from that setlist before deleting it.", true);
+    } else if (window.confirm("Delete this song from your library? This cannot be undone.")) {
+      state.customSongs = state.customSongs.filter(song => song.id !== id);
+      state.deletedSongIds = [...new Set([...state.deletedSongIds, id])];
+      delete state.songLibraryOverrides[id];
+      const songIndex = songs.findIndex(song => song.id === id);
+      if (songIndex >= 0) songs.splice(songIndex, 1);
+      delete state.songNotes[id];
+      persist(); render(); showToast("Song deleted.");
+    }
+  }
   else if (action === "open-song") { state.selectedSongId = id; state.previewKey = null; state.modal = "song"; render(); }
   else if (action === "add-modal-song") addSongToService(id);
   else if (action === "move-song") moveSong(id, Number(target.dataset.dir));
