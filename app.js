@@ -441,6 +441,9 @@ function renderDashboard() {
 function renderServices() {
   const list = state.services.filter(canSeeService).sort((a, b) => a.date.localeCompare(b.date));
   return `${heading(t("services"), t("servicesSub"), primaryCreateButton())}
+    <div class="card card-pad" style="margin-bottom:16px"><div class="section-title"><div><h2>${state.lang === "es" ? "Copia de seguridad" : "Backup & restore"}</h2><p class="subtitle">${state.lang === "es" ? "Guarda tu biblioteca y tus servicios en un archivo para proteger tus datos o moverlos a otro navegador." : "Save your song library and services to a file, so you can protect your data or move it to another browser."}</p></div></div>
+      <div class="service-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-action="backup-export">${state.lang === "es" ? "Descargar copia de seguridad" : "Download backup"}</button><button class="btn" data-action="backup-pick">${state.lang === "es" ? "Restaurar desde archivo" : "Restore from backup"}</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div>
+      <p class="subtitle" style="margin-top:12px">${state.lang === "es" ? "La restauración reemplaza los datos guardados en este navegador. Exporta una copia primero." : "Restoring replaces the data currently saved in this browser. Export a backup first."}</p></div>
     <div class="card card-pad"><div class="section-title"><div><h2>${t("nextServices")}</h2><p class="subtitle">${state.lang === "es" ? "Elige una reunión para ver el setlist y al equipo." : "Choose a gathering to view its setlist and team."}</p></div></div>
     <div class="service-list">${list.length ? list.map(service => renderServiceCard(service)).join("") : `<div class="empty-state">${t("noServices")}</div>`}</div></div>`;
 }
@@ -971,13 +974,51 @@ function createCustomSong(form) {
   showToast(t("customSongSaved"));
 }
 
+function downloadDataBackup() {
+  const raw = localStorage.getItem(storageKey);
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; } catch (error) { showToast("Your saved data could not be read. No backup was created.", true); return; }
+  const backup = { format: "alabanzaflow-backup", version: 1, createdAt: new Date().toISOString(), data };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `alabanzaflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link); link.click(); link.remove();
+  URL.revokeObjectURL(url);
+  showToast(state.lang === "es" ? "Copia de seguridad descargada." : "Backup downloaded.");
+}
+function restoreDataBackup(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const backup = JSON.parse(String(reader.result || ""));
+      const data = backup && backup.format === "alabanzaflow-backup" && backup.version === 1 ? backup.data : null;
+      if (!data || typeof data !== "object" || !Array.isArray(data.services) || !Array.isArray(data.customSongs) || !Array.isArray(data.members)) {
+        throw new Error("This file is not a supported AlabanzaFlow backup.");
+      }
+      if (!window.confirm(state.lang === "es" ? "Esto reemplazará los datos de AlabanzaFlow guardados en este navegador. ¿Continuar?" : "This will replace the AlabanzaFlow data saved in this browser. Continue?")) return;
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      window.alert(state.lang === "es" ? "Copia restaurada. La aplicación se actualizará." : "Backup restored. The app will now reload.");
+      window.location.reload();
+    } catch (error) {
+      window.alert(error && error.message ? error.message : "Could not restore this backup. Your current data was not changed.");
+    }
+  };
+  reader.onerror = () => window.alert("The selected backup file could not be read.");
+  reader.readAsText(file);
+}
+
 app.addEventListener("click", event => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
   if (target.classList.contains("modal-backdrop") && event.target !== target) return;
   const action = target.dataset.action;
   const id = target.dataset.id;
-  if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
+  if (action === "backup-export") downloadDataBackup();
+  else if (action === "backup-pick") document.getElementById("backup-file")?.click();
+  else if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
   else if (action === "language") { state.lang = target.dataset.lang; persist(); render(); }
   else if (action === "create-service") { state.editingServiceId = null; state.modal = "createService"; render(); }
   else if (action === "edit-service") { state.modal = "editService"; render(); }
@@ -1063,6 +1104,7 @@ app.addEventListener("click", event => {
 
 app.addEventListener("change", event => {
   const target = event.target;
+  if (target.id === "backup-file") { restoreDataBackup(target.files && target.files[0]); target.value = ""; return; }
   if (target.dataset.action === "song-section") {
     const service = currentService();
     if (service && canEditService(service)) { service.songSections = service.songSections || {}; if (target.value) service.songSections[target.dataset.id] = target.value; else delete service.songSections[target.dataset.id]; persist(); render(); }
