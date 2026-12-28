@@ -787,6 +787,33 @@ function setSelectedService(id) {
   persist();
   render();
 }
+function printServiceDocument() {
+  const service = currentService();
+  if (!service || !canSeeService(service)) return;
+  document.getElementById("print-document")?.remove();
+  const list = serviceSongs(service);
+  const team = serviceMembers(service);
+  const isEs = state.lang === "es";
+  const songRows = list.map((song, index) => {
+    const section = service.songSections && service.songSections[song.id];
+    const cue = cueText(service, song);
+    return `<article class="print-song"><div class="print-song-number">${index + 1}</div><div class="print-song-main"><h3>${escapeHtml(songName(song))}</h3><p>${section ? `${escapeHtml(sectionLabel(section))} · ` : ""}${escapeHtml(song.artist || "")} · ${escapeHtml(song.key)} · ${song.bpm} BPM · ${escapeHtml(song.meter || "4/4")}</p>${cue ? `<p class="print-cue"><strong>${isEs ? "Nota para la banda:" : "Band cue:"}</strong> ${escapeHtml(cue)}</p>` : ""}</div></article>`;
+  }).join("");
+  const runRows = runSheetRows(service);
+  const doc = document.createElement("section");
+  doc.id = "print-document";
+  doc.innerHTML = `<header class="print-header"><div class="print-brand">♫ AlabanzaFlow</div><h1>${escapeHtml(serviceName(service))}</h1><p>${escapeHtml(dateFormat(service.date))} · ${escapeHtml(service.time || "")}</p>${[service.theme, service.scripture, service.worshipLeader].filter(Boolean).map(escapeHtml).join(" · ") ? `<p class="print-meta">${[service.theme, service.scripture, service.worshipLeader].filter(Boolean).map(escapeHtml).join(" · ")}</p>` : ""}</header>
+    <section class="print-section"><h2>${isEs ? "Orden del culto" : "Service run of show"}</h2><div class="print-run">${runRows || `<p>${isEs ? "Sin momentos agregados." : "No service moments added."}</p>`}</div></section>
+    <section class="print-section"><h2>${isEs ? "Setlist y notas musicales" : "Setlist & music notes"}</h2>${songRows || `<p>${isEs ? "No hay canciones en este servicio." : "No songs in this service."}</p>`}</section>
+    <section class="print-section"><h2>${isEs ? "Equipo asignado" : "Assigned team"}</h2><div class="print-team">${team.map(person => `<div><strong>${escapeHtml(person.name)}</strong><span>${escapeHtml(roleName(person.role))}${person.instruments?.length ? ` · ${person.instruments.map(key => escapeHtml(t(`instruments.${key}`))).join(", ")}` : ""}</span></div>`).join("") || `<p>${isEs ? "No hay equipo asignado." : "No team assigned."}</p>`}</div></section>
+    <footer class="print-footer">${isEs ? "Preparado con AlabanzaFlow" : "Prepared with AlabanzaFlow"}</footer>`;
+  document.body.appendChild(doc);
+  document.body.classList.add("printing-service");
+  const cleanup = () => { document.body.classList.remove("printing-service"); doc.remove(); window.removeEventListener("afterprint", cleanup); };
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.setTimeout(() => { window.print(); window.setTimeout(cleanup, 1200); }, 80);
+}
+
 function shareService() {
   const service = currentService();
   if (!service || !service.songs.length) return showToast(t("nothingToShare"), true);
@@ -993,7 +1020,7 @@ app.addEventListener("click", event => {
     if (song) { state.previewKey = addSemitone(state.previewKey || song.key, Number(target.dataset.dir)); render(); }
   } else if (action === "reset-key") { state.previewKey = null; render(); }
   else if (action === "notation") { state.notation = target.dataset.mode; render(); }
-  else if (action === "print") { showToast(t("printHint")); window.setTimeout(() => window.print(), 180); }
+  else if (action === "print") { printServiceDocument(); }
   else if (action === "share") shareService();
   else if (action === "stage") { state.stageIndex = 0; state.previewKey = null; state.page = "stage"; render(); }
   else if (action === "exit-stage") { state.page = "service"; state.previewKey = null; render(); }
