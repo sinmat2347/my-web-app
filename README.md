@@ -8,7 +8,7 @@ A bilingual, responsive worship-planning demo for a Latino Pentecostal music tea
 - Role-aware demo profiles for a music director, worship leaders, and musicians. Use the profile menu to switch between them.
 - Sample services, team roster, availability and blockout dates, rehearsal checklist, editable band cues, and a 20-song bilingual library.
 - Setlist ordering, corito medley grouping, energy arc, key and tempo transition suggestions, chord transposition, and letter / solfege display.
-- Phase 2 service planning: service theme, scripture reference, worship leader, editable service details, duplicate-a-service workflow, and per-song sections (Opening, Praise, Worship, Closing) shown in the run sheet.
+- Phase 2 service planning: service theme, scripture reference, worship leader, editable service details, duplicate/delete workflows, and per-song sections (Opening, Praise, Worship, Closing) shown in the run sheet.
 - Phase 3 print-ready service handout: choose Export / print on a service to create a clean print layout with service details, timed run of show, song keys / BPM / meter, musician cues, and assigned team. Use the browser print dialog to print or choose “Save as PDF”.
 - A WhatsApp share sheet with the service summary.
 - Music directors can add, edit, and delete custom songs in a permanent browser-based library with bilingual titles, original and preferred keys, BPM, meter, category, energy, and musician notes; songs can be added to services.

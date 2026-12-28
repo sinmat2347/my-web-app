@@ -545,7 +545,7 @@ function renderService() {
   const editable = canEditService(service);
   const list = serviceSongs(service);
   const suggestion = suggestedSong(service);
-  const headingActions = editable ? `<div class="service-actions"><button class="btn" data-action="edit-service">${state.lang === "es" ? "Editar detalles" : "Edit details"}</button><button class="btn" data-action="duplicate-service">${state.lang === "es" ? "Duplicar" : "Duplicate"}</button><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="share">${t("share")}</button><button class="btn primary" data-action="stage">${t("stage")}</button></div>` : `<div class="service-actions"><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="stage">${t("stage")}</button></div>`;
+  const headingActions = editable ? `<div class="service-actions"><button class="btn" data-action="edit-service">${state.lang === "es" ? "Editar detalles" : "Edit details"}</button><button class="btn" data-action="duplicate-service">${state.lang === "es" ? "Duplicar" : "Duplicate"}</button><button class="btn danger" data-action="delete-service">${state.lang === "es" ? "Eliminar servicio" : "Delete service"}</button><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="share">${t("share")}</button><button class="btn primary" data-action="stage">${t("stage")}</button></div>` : `<div class="service-actions"><button class="btn" data-action="print">${t("export")}</button><button class="btn" data-action="stage">${t("stage")}</button></div>`;
   return `${heading(t("services"), t("servicesSub"), primaryCreateButton())}
     <div class="service-layout">
       <section class="card card-pad"><div class="service-select-list">${state.services.filter(canSeeService).sort((a, b) => a.date.localeCompare(b.date)).map(item => `<button class="service-select-item ${item.id === service.id ? "active" : ""}" data-action="open-service" data-id="${escapeHtml(item.id)}"><div class="date-block"><span class="month">${new Intl.DateTimeFormat(state.lang === "es" ? "es" : "en-US", { month: "short" }).format(new Date(`${item.date}T12:00:00`))}</span><span class="day">${new Date(`${item.date}T12:00:00`).getDate()}</span></div>      <div class="service-info"><h3>${escapeHtml(serviceName(item))}</h3><div class="service-meta">${escapeHtml(templateName(getTemplate(item.template)))} · ${escapeHtml(item.time)}</div></div><span class="pill violet">${item.songs.length} ♪</span></button>`).join("")}</div>
@@ -871,6 +871,26 @@ function duplicateCurrentService() {
   state.page = "service"; state.serviceTab = "setlist"; state.stageIndex = 0;
   persist(); render(); showToast(state.lang === "es" ? "Servicio duplicado. Actualiza la fecha y los detalles." : "Service duplicated. Update its date and details.");
 }
+function deleteCurrentService() {
+  const service = currentService();
+  if (!service || !canEditService(service)) return;
+  const name = serviceName(service);
+  const confirmed = window.confirm(
+    state.lang === "es"
+      ? `¿Eliminar "${name}"? Esta acción no se puede deshacer.`
+      : `Delete "${name}"? This cannot be undone.`
+  );
+  if (!confirmed) return;
+  state.services = state.services.filter(item => item.id !== service.id);
+  const nextService = state.services.find(canSeeService) || null;
+  state.selectedServiceId = nextService ? nextService.id : null;
+  state.modal = null;
+  state.modalReturn = null;
+  state.serviceTab = "setlist";
+  persist();
+  render();
+  showToast(state.lang === "es" ? "Servicio eliminado." : "Service deleted.");
+}
 function createCustomSong(form) {
   if (!isManager()) return;
   const data = new FormData(form);
@@ -962,6 +982,7 @@ app.addEventListener("click", event => {
   else if (action === "create-service") { state.editingServiceId = null; state.modal = "createService"; render(); }
   else if (action === "edit-service") { state.modal = "editService"; render(); }
   else if (action === "duplicate-service") duplicateCurrentService();
+  else if (action === "delete-service") deleteCurrentService();
   else if (action === "close-modal") { state.modal = null; state.modalReturn = null; state.editingSongId = null; state.editingServiceId = null; render(); }
   else if (action === "open-service") setSelectedService(id);
   else if (action === "service-tab") { state.serviceTab = target.dataset.tab; render(); }
