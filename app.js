@@ -240,7 +240,9 @@ function defaultServices() {
 }
 
 const app = document.getElementById("app");
-const storageKey = "alabanzaflow-demo-v1";
+const authUser = await window.afAuthPromise;
+if (!authUser) { location.replace("index.html"); throw new Error("A signed-in Supabase user is required."); }
+const storageKey = `alabanzaflow-user-${authUser.id}-v1`;
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (error) { console.warn("Could not read saved AlabanzaFlow demo data.", error); }
 const customSongs = normalizeCustomSongs(Array.isArray(saved.customSongs) ? saved.customSongs : []);
@@ -276,9 +278,15 @@ const sharedServiceId = new URLSearchParams(location.search).get("service");
 const state = {
   lang: saved.lang === "es" ? "es" : "en",
   page: initialServices.some(service => service.id === sharedServiceId) ? "service" : (saved.hasOpened ? "dashboard" : "learn"),
-  userId: personas.some(person => person.id === saved.userId) ? saved.userId : "maria",
+  userId: authUser.id,
+  authUser,
   services: initialServices,
-  members: Array.isArray(saved.members) ? saved.members : personas.map(person => ({ ...person })),
+  members: [{
+    id: authUser.id,
+    name: authUser.user_metadata?.full_name || authUser.email || "Team member",
+    role: authUser.user_metadata?.role === "director" ? "admin" : (authUser.user_metadata?.role === "worship-leader" ? "leader" : "member"),
+    instruments: [], status: "pending", email: authUser.email
+  }],
   blockouts: Array.isArray(saved.blockouts) ? saved.blockouts : [],
   songNotes: saved.songNotes && typeof saved.songNotes === "object" ? saved.songNotes : {},
   customSongs,
@@ -374,9 +382,8 @@ function renderShell() {
           <div class="crumbs">AlabanzaFlow <span aria-hidden="true"> / </span> <strong>${escapeHtml(pageTitle())}</strong></div>
           <div class="top-actions">
             <div class="lang-switch" aria-label="Language"><button class="${state.lang === "en" ? "selected" : ""}" data-action="language" data-lang="en" aria-pressed="${state.lang === "en"}">EN</button><button class="${state.lang === "es" ? "selected" : ""}" data-action="language" data-lang="es" aria-pressed="${state.lang === "es"}">ES</button></div>
-            <select class="profile-select" aria-label="${state.lang === "es" ? "Perfil de demostración" : "Demo profile"}" data-action="user">
-              ${state.members.map(person => `<option value="${escapeHtml(person.id)}" ${person.id === state.userId ? "selected" : ""}>${escapeHtml(person.name)} · ${escapeHtml(roleName(person.role))}</option>`).join("")}
-            </select>
+            <span class="auth-identity" title="${escapeHtml(authUser.email || "")}">${escapeHtml(user.name)}</span>
+            <button class="btn small" data-action="signout">Sign out</button>
             <div class="avatar" aria-label="${escapeHtml(user.name)}">${initials(user.name)}</div>
           </div>
         </header>
@@ -1016,7 +1023,8 @@ app.addEventListener("click", event => {
   if (target.classList.contains("modal-backdrop") && event.target !== target) return;
   const action = target.dataset.action;
   const id = target.dataset.id;
-  if (action === "backup-export") downloadDataBackup();
+  if (action === "signout") { window.afSupabase.auth.signOut().finally(() => location.assign("index.html")); }
+  else if (action === "backup-export") downloadDataBackup();
   else if (action === "backup-pick") document.getElementById("backup-file")?.click();
   else if (action === "navigate") { state.page = target.dataset.page; state.modal = null; render(); }
   else if (action === "language") { state.lang = target.dataset.lang; persist(); render(); }
@@ -1108,10 +1116,6 @@ app.addEventListener("change", event => {
   if (target.dataset.action === "song-section") {
     const service = currentService();
     if (service && canEditService(service)) { service.songSections = service.songSections || {}; if (target.value) service.songSections[target.dataset.id] = target.value; else delete service.songSections[target.dataset.id]; persist(); render(); }
-  } else if (target.dataset.action === "user") {
-    state.userId = target.value;
-    if (!canSeeService(currentService())) state.selectedServiceId = state.services.find(canSeeService)?.id || state.services[0]?.id;
-    persist(); render();
   } else if (target.dataset.action === "song-filter") {
     state.songFilter = target.value; render();
   } else if (target.dataset.action === "my-status") {

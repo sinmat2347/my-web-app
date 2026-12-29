@@ -10,13 +10,13 @@ A bilingual, responsive worship-planning demo for a church music team. Open `ind
 - Phase 3 print-ready service handout with service details, timed run of show, song keys / BPM / meter, musician cues, and assigned team. Use the browser print dialog to save as PDF.
 - Phase 4 data backup and restore: from the Services page, choose **Download backup** to save a JSON copy of your browser data, or **Restore from backup** to restore a supported backup file.
 - Music directors can add, edit, and delete custom songs in a browser-based library. Songs can be added to services.
-- WhatsApp share sheet and static sign-in/create-account UI.
+- WhatsApp share sheet and Supabase email/password authentication with director church-workspace creation.
 
 ## Backup and restore
 Open **Services** and use **Download backup**. Store the downloaded `.json` file somewhere safe, such as a computer folder and a separate cloud or external-drive location. To restore, open **Services**, choose **Restore from backup**, select an AlabanzaFlow JSON backup, and confirm. Restore replaces the AlabanzaFlow data in the current browser, so create a fresh backup first if you want to preserve the current state. The backup includes the app's saved services, song library changes, team data, availability, and preferences.
 
 ## Data and security notes
-This is a static front-end prototype, not a production multi-user service. Saved data remains in the current browser's `localStorage`; it does not automatically sync between devices or accounts. A JSON backup is readable text and may contain church service details and team information, so store it privately. Never upload it to a public repository. Production login, shared database/sync, and server-side permissions require a backend.
+Authentication uses Supabase Auth. The current planner content (services, songs, roster, availability, and edits) is still stored in browser `localStorage`, namespaced per signed-in user; it is not yet synchronized through Supabase or shared between team members. Server-side Row Level Security and database-backed planner tables are still required before treating this as a production multi-user service. A JSON backup is readable text and may contain church service details and team information, so store it privately. Never upload it to a public repository. Shared database/sync and server-side permissions for planner content still require additional backend work and verified Row Level Security policies.
 
 Chord progressions are illustrative demo patterns, not authoritative arrangements. The library does not include copyrighted lyrics; teams can add lyrics and arrangement notes they are licensed to use.
 

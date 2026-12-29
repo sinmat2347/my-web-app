@@ -7,6 +7,8 @@
     <meta name="description" content="Sign in or request an account for your church musician portal.">
     <title>Team portal — AlabanzaFlow</title>
     <link rel="stylesheet" href="login.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="login.js" defer></script>
   </head>
   <body>
@@ -101,6 +103,12 @@
               <input id="create-confirm" name="confirm" type="password" autocomplete="new-password" required aria-describedby="create-confirm-error">
               <p class="field-error" id="create-confirm-error" hidden></p>
             </div>
+            <div class="field" id="create-church-field">
+              <label for="create-church">Church name (for directors)</label>
+              <input id="create-church" name="church_name" type="text" autocomplete="organization" placeholder="Your church name">
+              <p class="field-hint">The director who creates the account will create the church workspace.</p>
+              <p class="field-error" id="create-church_name-error" hidden></p>
+            </div>
             <div class="field">
               <label for="create-role">Your team role</label>
               <select id="create-role" name="role" required aria-describedby="create-role-error">
@@ -131,7 +139,7 @@
           <span class="notice-icon" aria-hidden="true">♪</span>
           <p><strong>Sheet music access</strong><br>Some sheet music may require director approval before it is available.</p>
         </aside>
-        <p class="privacy-note">Account services are not connected in this demo. Form details stay on this page and are not sent.</p>
+        <p class="privacy-note">Secure account access is provided by Supabase. Your password is never stored in this website.</p>
         <a class="back-link" href="portal.html">← Back to AlabanzaFlow</a>
       </section>
     </main>
