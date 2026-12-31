@@ -243,9 +243,36 @@ const app = document.getElementById("app");
 const authUser = await window.afAuthPromise;
 if (!authUser) { location.replace("index.html"); throw new Error("A signed-in Supabase user is required."); }
 const storageKey = `alabanzaflow-user-${authUser.id}-v1`;
+// Resolve the user's church membership before loading church-owned records.
+const { data: memberships, error: membershipError } = await window.afSupabase
+  .from("church_members").select("church_id, role").eq("user_id", authUser.id).limit(2);
+if (membershipError) throw new Error(`Could not load church membership: ${membershipError.message}`);
+if (!memberships || memberships.length !== 1) {
+  app.innerHTML = `<main style="max-width:620px;margin:12vh auto;padding:28px;font:16px system-ui"><h1>Church membership needs attention</h1><p>Your account must belong to exactly one church workspace before the planner can load church data. Contact your church director if this looks incorrect.</p><button onclick="location.reload()">Try again</button></main>`;
+  throw new Error("Expected exactly one church membership for the signed-in user.");
+}
+const activeMembership = memberships[0];
+const activeChurchId = activeMembership.church_id;
+const remoteSongIdByAppId = new Map();
+const { data: cloudSongs, error: cloudSongsError } = await window.afSupabase
+  .from("songs").select("id, title, artist, original_key, preferred_key, bpm, time_signature, category, notes")
+  .eq("church_id", activeChurchId).order("created_at", { ascending: true });
+if (cloudSongsError) throw new Error(`Could not load the church song library: ${cloudSongsError.message}`);
+const cloudSongRecords = (cloudSongs || []).map(row => {
+  const appId = `custom-${row.id}`;
+  remoteSongIdByAppId.set(appId, row.id);
+  const key = row.preferred_key || row.original_key || "C";
+  const category = songCategories.includes(row.category) ? row.category : "worship";
+  const meter = songMeters.includes(row.time_signature) ? row.time_signature : "4/4";
+  const bpm = Number(row.bpm);
+  return { id: appId, en: row.title, es: row.title, lang: "bi", key, originalKey: row.original_key || key,
+    preferredKey: key, bpm: Number.isInteger(bpm) && bpm >= 30 && bpm <= 300 ? bpm : 72,
+    meter, energy: 3, category, pattern: [1, 4, 5, 1], artist: row.artist || "", notes: row.notes || "" };
+});
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (error) { console.warn("Could not read saved AlabanzaFlow demo data.", error); }
-const customSongs = normalizeCustomSongs(Array.isArray(saved.customSongs) ? saved.customSongs : []);
+const localCustomSongs = normalizeCustomSongs(Array.isArray(saved.customSongs) ? saved.customSongs : []);
+const customSongs = [...localCustomSongs, ...cloudSongRecords.filter(row => !localCustomSongs.some(local => local.id === row.id))];
 songs.push(...customSongs);
 const savedSongLibraryOverrides = saved.songLibraryOverrides && typeof saved.songLibraryOverrides === "object" ? saved.songLibraryOverrides : {};
 const deletedSongIds = Array.isArray(saved.deletedSongIds) ? saved.deletedSongIds.filter(id => typeof id === "string") : [];
@@ -280,11 +307,13 @@ const state = {
   page: initialServices.some(service => service.id === sharedServiceId) ? "service" : (saved.hasOpened ? "dashboard" : "learn"),
   userId: authUser.id,
   authUser,
+  churchId: activeChurchId,
+  churchRole: activeMembership.role,
   services: initialServices,
   members: [{
     id: authUser.id,
     name: authUser.user_metadata?.full_name || authUser.email || "Team member",
-    role: authUser.user_metadata?.role === "director" ? "admin" : (authUser.user_metadata?.role === "worship-leader" ? "leader" : "member"),
+    role: activeMembership.role === "music_director" ? "admin" : (activeMembership.role === "worship_leader" ? "leader" : "member"),
     instruments: [], status: "pending", email: authUser.email
   }],
   blockouts: Array.isArray(saved.blockouts) ? saved.blockouts : [],
@@ -901,7 +930,7 @@ function deleteCurrentService() {
   render();
   showToast(state.lang === "es" ? "Servicio eliminado." : "Service deleted.");
 }
-function createCustomSong(form) {
+async function createCustomSong(form) {
   if (!isManager()) return;
   const data = new FormData(form);
   const englishTitle = String(data.get("en") || "").trim();
@@ -947,6 +976,15 @@ function createCustomSong(form) {
       return;
     }
     const updated = { ...normalized, id: originalId, pattern: previousSong.pattern || [1, 4, 5, 1] };
+    const remoteId = remoteSongIdByAppId.get(originalId);
+    if (remoteId) {
+      const { error } = await window.afSupabase.from("songs").update({
+        title: updated.en, artist: updated.artist, original_key: updated.originalKey,
+        preferred_key: updated.preferredKey, bpm: updated.bpm, time_signature: updated.meter,
+        category: updated.category, notes: updated.notes
+      }).eq("id", remoteId).eq("church_id", state.churchId);
+      if (error) { showToast(`Song could not be saved to Supabase: ${error.message}`, true); return; }
+    }
     if (isCustomSong) {
       state.customSongs[customIndex] = updated;
     } else {
@@ -971,6 +1009,14 @@ function createCustomSong(form) {
     showToast(state.lang === "es" ? "Revisa los datos de la canción e inténtalo de nuevo." : "Check the song details and try again.", true);
     return;
   }
+  const { data: insertedSong, error: insertError } = await window.afSupabase.from("songs").insert({
+    church_id: state.churchId, title: song.en, artist: song.artist, original_key: song.originalKey,
+    preferred_key: song.preferredKey, bpm: song.bpm, time_signature: song.meter,
+    category: song.category, notes: song.notes, created_by: authUser.id
+  }).select("id").single();
+  if (insertError) { showToast(`Song could not be saved to Supabase: ${insertError.message}`, true); return; }
+  song.id = `custom-${insertedSong.id}`;
+  remoteSongIdByAppId.set(song.id, insertedSong.id);
   state.customSongs.push(song);
   songs.push(song);
   state.modal = state.modalReturn;
@@ -1017,7 +1063,7 @@ function restoreDataBackup(file) {
   reader.readAsText(file);
 }
 
-app.addEventListener("click", event => {
+app.addEventListener("click", async event => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
   if (target.classList.contains("modal-backdrop") && event.target !== target) return;
@@ -1043,6 +1089,13 @@ app.addEventListener("click", event => {
     if (usedByService) {
       showToast("This song is used in a saved service. Remove it from that setlist before deleting it.", true);
     } else if (window.confirm("Delete this song from your library? This cannot be undone.")) {
+      const remoteId = remoteSongIdByAppId.get(id);
+      if (remoteId) {
+        const { error } = await window.afSupabase.from("songs").delete()
+          .eq("id", remoteId).eq("church_id", state.churchId);
+        if (error) { showToast(`Song could not be deleted from Supabase: ${error.message}`, true); return; }
+        remoteSongIdByAppId.delete(id);
+      }
       state.customSongs = state.customSongs.filter(song => song.id !== id);
       state.deletedSongIds = [...new Set([...state.deletedSongIds, id])];
       delete state.songLibraryOverrides[id];

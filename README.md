@@ -22,3 +22,9 @@ Chord progressions are illustrative demo patterns, not authoritative arrangement
 
 ## GitHub Pages
 The static site is deployed from the `main` branch by `.github/workflows/pages.yml`.
+
+## Supabase data integration status
+
+The planner now resolves the signed-in user's `church_members` row and loads that church's `songs` records from Supabase. New songs, edits to church-owned songs, and deletions are written to the existing `public.songs` table and remain scoped by `church_id`. The existing built-in sample songs remain available as examples.
+
+Services, service setlists, team assignments, availability, and Learn/tutorial content have not yet been migrated to Supabase; those remain in the existing browser-side data model. They should be integrated in separate tested stages. The browser must use only the Supabase publishable/anon key, never a service-role key.
